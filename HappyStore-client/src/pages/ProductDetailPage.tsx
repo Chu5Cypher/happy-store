@@ -1,0 +1,539 @@
+// #region Imports & Types
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { getDiscountPercent, type ProductItem } from '../components/ProductCard';
+import { useStore } from '../components/Layout';
+import './ProductDetailPage.css';
+
+export interface ProductReview {
+  id: string;
+  productId: number | string;
+  author: string;
+  rating: number; // 1..5
+  title: string;
+  comment: string;
+  createdAt: string;
+}
+
+const REVIEWS_STORAGE_KEY = 'happystore_reviews_v1';
+
+function formatVnd(amount: number): string {
+  return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
+}
+
+function renderStars(rating: number): string {
+  const rounded = Math.max(1, Math.min(5, Math.round(rating)));
+  return '★'.repeat(rounded) + '☆'.repeat(5 - rounded);
+}
+
+function readAllReviews(): ProductReview[] {
+  try {
+    const raw = localStorage.getItem(REVIEWS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as ProductReview[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAllReviews(list: ProductReview[]) {
+  try {
+    localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn storage
+  }
+}
+// #endregion
+
+// #region ProductDetailPage Component
+export function ProductDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const {
+    products,
+    isLoading,
+    currentUser,
+    wishlistIds,
+    handleToggleWishlist,
+    handleAddToCart,
+  } = useStore();
+
+  const product: ProductItem | null = useMemo(() => {
+    if (!id) return null;
+    const decoded = decodeURIComponent(id);
+    return (
+      products.find(
+        (p) =>
+          String(p.id) === decoded ||
+          p.code.toLowerCase() === decoded.toLowerCase()
+      ) ?? null
+    );
+  }, [products, id]);
+
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [allReviews, setAllReviews] = useState<ProductReview[]>(() =>
+    readAllReviews()
+  );
+
+  const [starFilter, setStarFilter] = useState<number | 'all'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'highest' | 'lowest'>('newest');
+
+  const [author, setAuthor] = useState(currentUser?.fullName ?? '');
+  const [rating, setRating] = useState<number>(5);
+  const [title, setTitle] = useState('');
+  const [comment, setComment] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    setActiveImgIdx(0);
+    setStarFilter('all');
+    setErrorMsg('');
+    setSuccessMsg('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [id]);
+
+  useEffect(() => {
+    if (currentUser?.fullName && !author.trim()) {
+      setAuthor(currentUser.fullName);
+    }
+  }, [currentUser, author]);
+
+  useEffect(() => {
+    saveAllReviews(allReviews);
+  }, [allReviews]);
+
+  if (isLoading && !product) {
+    return <p style={{ fontWeight: 700 }}>Đang tải chi tiết sản phẩm...</p>;
+  }
+
+  if (!product) {
+    return (
+      <section className="wishlist-drawer__empty">
+        <h1 className="wishlist-drawer__empty-title">
+          Không tìm thấy sản phẩm
+        </h1>
+        <p className="wishlist-drawer__empty-desc" style={{ marginBottom: 16 }}>
+          Sản phẩm có mã/ID <strong>{id}</strong> không tồn tại hoặc đã ngừng kinh doanh.
+        </p>
+        <Link to="/products" className="detail-back-btn" style={{ display: 'inline-block' }}>
+          ← Xem tất cả sản phẩm
+        </Link>
+      </section>
+    );
+  }
+
+  const isWishlisted = wishlistIds.includes(product.id);
+  const rawProduct = product as unknown as Record<string, unknown>;
+  const productDescription =
+    typeof rawProduct.description === 'string' && rawProduct.description.trim()
+      ? rawProduct.description
+      : 'Đồ chơi chính hãng tại HappyStore, chất liệu an toàn cho bé, thiết kế bền bỉ hỗ trợ phát triển tư duy và khả năng sáng tạo.';
+
+  const galleryImages: string[] = [];
+  if (Array.isArray(rawProduct.images)) {
+    for (const src of rawProduct.images) {
+      if (typeof src === 'string' && src && !galleryImages.includes(src)) {
+        galleryImages.push(src);
+      }
+    }
+  }
+  const singleCandidate =
+    rawProduct.imageUrl ?? rawProduct.image_url ?? rawProduct.image;
+  if (
+    typeof singleCandidate === 'string' &&
+    singleCandidate &&
+    !galleryImages.includes(singleCandidate)
+  ) {
+    galleryImages.unshift(singleCandidate);
+  }
+
+  const currentImage = galleryImages[activeImgIdx] ?? '';
+  const discountPct = getDiscountPercent(product);
+  const finalPrice =
+    discountPct > 0
+      ? Math.round((product.price * (100 - discountPct)) / 100)
+      : product.price;
+  const originalPrice =
+    typeof product.originalPrice === 'number' && product.originalPrice > finalPrice
+      ? product.originalPrice
+      : discountPct > 0
+      ? product.price
+      : undefined;
+
+  const productReviews = allReviews.filter(
+    (r) => String(r.productId) === String(product.id)
+  );
+
+  const avgRating =
+    productReviews.length === 0
+      ? 0
+      : Number(
+          (
+            productReviews.reduce((acc, r) => acc + r.rating, 0) /
+            productReviews.length
+          ).toFixed(1)
+        );
+
+  const displayedReviews = [...(starFilter === 'all'
+    ? productReviews
+    : productReviews.filter((r) => r.rating === starFilter))].sort((a, b) => {
+    if (sortBy === 'highest') return b.rating - a.rating;
+    if (sortBy === 'lowest') return a.rating - b.rating;
+    return b.id.localeCompare(a.id);
+  });
+
+  const handleSubmitReview = (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    const cleanAuthor = author.trim();
+    const cleanTitle = title.trim();
+    const cleanComment = comment.trim();
+
+    if (!cleanAuthor) {
+      setErrorMsg('Vui lòng nhập tên người đánh giá.');
+      return;
+    }
+    if (!cleanComment) {
+      setErrorMsg('Vui lòng nhập nội dung nhận xét về sản phẩm.');
+      return;
+    }
+
+    const newReview: ProductReview = {
+      id: `rev_${Date.now()}`,
+      productId: product.id,
+      author: cleanAuthor,
+      rating,
+      title: cleanTitle || `Đánh giá ${rating} sao`,
+      comment: cleanComment,
+      createdAt: new Date().toLocaleDateString('vi-VN'),
+    };
+
+    setAllReviews((prev) => [newReview, ...prev]);
+    setTitle('');
+    setComment('');
+    setRating(5);
+    setSuccessMsg('Đã đăng đánh giá của bạn thành công!');
+  };
+
+  return (
+    <div className="detail-page">
+      <div className="detail-topbar">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="detail-back-btn"
+        >
+          ← Quay lại
+        </button>
+        <div className="detail-breadcrumb">
+          Sản phẩm / {product.categoryCode ?? 'Đồ chơi'} / <strong>{product.code}</strong>
+        </div>
+      </div>
+
+      <section className="detail-main" aria-label="Thông tin chi tiết sản phẩm">
+        <div className="detail-gallery">
+          <div className="detail-gallery__stage">
+            {currentImage ? (
+              <img
+                src={currentImage}
+                alt={product.name}
+                className="detail-gallery__img"
+              />
+            ) : (
+              <div className="detail-gallery__placeholder">
+                <strong>{product.code}</strong>
+                <span>{product.name}</span>
+              </div>
+            )}
+          </div>
+
+          {galleryImages.length > 1 && (
+            <div className="detail-gallery__thumbs">
+              {galleryImages.map((src, idx) => (
+                <button
+                  key={`${src}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveImgIdx(idx)}
+                  className={`detail-thumb-btn ${
+                    idx === activeImgIdx ? 'detail-thumb-btn--active' : ''
+                  }`}
+                >
+                  <img src={src} alt={`${product.name} góc ${idx + 1}`} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="detail-info">
+          <div className="detail-badges">
+            <span className="detail-badge detail-badge--code">{product.code}</span>
+            {product.isNew && (
+              <span className="detail-badge detail-badge--new">HÀNG MỚI</span>
+            )}
+            {product.isHot && (
+              <span className="detail-badge detail-badge--hot">HOT</span>
+            )}
+            {discountPct > 0 && (
+              <span className="detail-badge detail-badge--sale">
+                -{discountPct}%
+              </span>
+            )}
+          </div>
+
+          <h1 className="detail-title">{product.name}</h1>
+
+          <div className="detail-rating-summary-inline">
+            <span className="detail-stars">
+              {renderStars(productReviews.length > 0 ? avgRating : 5)}
+            </span>
+            <span>
+              {productReviews.length > 0
+                ? `${avgRating}/5 (${productReviews.length} đánh giá)`
+                : 'Chưa có đánh giá'}
+            </span>
+          </div>
+
+          <div className="detail-price-box">
+            <span className="detail-price-current">{formatVnd(finalPrice)}</span>
+            {originalPrice && (
+              <span className="detail-price-old">{formatVnd(originalPrice)}</span>
+            )}
+          </div>
+
+          <div className="detail-meta-list">
+            <div className="detail-meta-item">
+              <span>Thương hiệu: </span>
+              {product.brand || 'HappyStore'}
+            </div>
+            <div className="detail-meta-item">
+              <span>Tình trạng: </span>
+              {product.stock > 0 ? `Còn ${product.stock} sản phẩm` : 'Hết hàng'}
+            </div>
+            <div className="detail-meta-item">
+              <span>Độ tuổi gợi ý: </span>
+              {product.ageGroup
+                ? `${product.ageGroup} tuổi`
+                : product.minAge
+                ? `Từ ${product.minAge} tuổi`
+                : 'Mọi lứa tuổi'}
+            </div>
+            <div className="detail-meta-item">
+              <span>Mã danh mục: </span>
+              {product.categoryCode || 'Tổng hợp'}
+            </div>
+          </div>
+
+          <p className="detail-desc">{productDescription}</p>
+
+          <div className="detail-actions">
+            <button
+              type="button"
+              disabled={product.stock <= 0}
+              onClick={(e: MouseEvent<HTMLButtonElement>) =>
+                handleAddToCart(product, e)
+              }
+              className="detail-add-btn"
+            >
+              {product.stock > 0 ? 'Thêm Vào Giỏ Hàng' : 'Tạm Hết Hàng'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleToggleWishlist(product)}
+              className={`detail-wish-btn ${
+                isWishlisted ? 'detail-wish-btn--active' : ''
+              }`}
+            >
+              {isWishlisted ? '♥ Đã yêu thích' : '♡ Yêu thích'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="reviews-section" aria-label="Đánh giá sản phẩm">
+        <div className="reviews-box">
+          <div className="reviews-box__header">
+            <h2 className="reviews-box__title">
+              Đánh Giá Từ Khách Hàng ({productReviews.length})
+            </h2>
+
+            <div className="reviews-score-card">
+              <div className="reviews-score-card__avg">
+                {productReviews.length > 0 ? `${avgRating}/5` : '—'}
+              </div>
+              <div>
+                <div className="detail-stars">
+                  {renderStars(productReviews.length > 0 ? avgRating : 5)}
+                </div>
+                <div className="reviews-score-card__sub">
+                  {productReviews.length} lượt nhận xét
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="reviews-filters">
+            <div className="reviews-star-pills">
+              <button
+                type="button"
+                onClick={() => setStarFilter('all')}
+                className={`reviews-pill ${
+                  starFilter === 'all' ? 'reviews-pill--active' : ''
+                }`}
+              >
+                Tất cả ({productReviews.length})
+              </button>
+              {[5, 4, 3, 2, 1].map((star) => {
+                const count = productReviews.filter(
+                  (r) => r.rating === star
+                ).length;
+                return (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setStarFilter(star)}
+                    className={`reviews-pill ${
+                      starFilter === star ? 'reviews-pill--active' : ''
+                    }`}
+                  >
+                    {star}★ ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as 'newest' | 'highest' | 'lowest')
+              }
+              aria-label="Sắp xếp đánh giá"
+              className="reviews-sort-select"
+            >
+              <option value="newest">Mới nhất</option>
+              <option value="highest">Điểm cao nhất</option>
+              <option value="lowest">Điểm thấp nhất</option>
+            </select>
+          </div>
+
+          {displayedReviews.length === 0 ? (
+            <div className="wishlist-drawer__empty">
+              <p className="wishlist-drawer__empty-title">
+                Chưa có đánh giá nào khớp bộ lọc
+              </p>
+              <p className="wishlist-drawer__empty-desc">
+                Hãy là người đầu tiên chia sẻ cảm nhận về sản phẩm này ở khung
+                bên cạnh.
+              </p>
+            </div>
+          ) : (
+            <div className="reviews-list">
+              {displayedReviews.map((rev) => (
+                <article key={rev.id} className="review-item">
+                  <div className="review-item__top">
+                    <span className="review-item__author">{rev.author}</span>
+                    <span className="review-item__date">{rev.createdAt}</span>
+                  </div>
+                  <div className="detail-stars">{renderStars(rev.rating)}</div>
+                  <h3 className="review-item__title">{rev.title}</h3>
+                  <p className="review-item__comment">{rev.comment}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="review-form-card">
+          <h2 className="review-form-card__title">Viết Đánh Giá Sản Phẩm</h2>
+          <p className="review-form-card__desc">
+            Chia sẻ trải nghiệm thực tế của bạn để giúp các phụ huynh khác dễ
+            chọn đồ chơi cho bé.
+          </p>
+
+          <form onSubmit={handleSubmitReview} className="review-form">
+            <div className="auth-field">
+              <label className="auth-field__label" htmlFor="review-author">
+                Tên của bạn *
+              </label>
+              <input
+                id="review-author"
+                type="text"
+                className="auth-field__input"
+                placeholder="Nhập họ và tên"
+                value={author}
+                onChange={(e) => setAuthor(e.target.value)}
+              />
+            </div>
+
+            <div className="auth-field">
+              <span className="auth-field__label">Chọn số sao *</span>
+              <div className="star-picker" role="group" aria-label="Chọn số sao">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRating(star)}
+                    className={`star-picker__btn ${
+                      rating === star ? 'star-picker__btn--active' : ''
+                    }`}
+                  >
+                    {star} ★
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="auth-field">
+              <label className="auth-field__label" htmlFor="review-title">
+                Tiêu đề tóm tắt
+              </label>
+              <input
+                id="review-title"
+                type="text"
+                className="auth-field__input"
+                placeholder="Ví dụ: Màu sắc đẹp, bé rất thích"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="auth-field">
+              <label className="auth-field__label" htmlFor="review-comment">
+                Nội dung đánh giá *
+              </label>
+              <textarea
+                id="review-comment"
+                className="review-textarea"
+                placeholder="Nhận xét về chất liệu, độ an toàn, độ bền hoặc đóng gói..."
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
+            </div>
+
+            {errorMsg && (
+              <div className="auth-error" role="alert">
+                {errorMsg}
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="review-success" role="status">
+                {successMsg}
+              </div>
+            )}
+
+            <button type="submit" className="auth-submit">
+              Gửi Đánh Giá
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default ProductDetailPage;
+// #endregion

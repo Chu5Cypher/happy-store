@@ -1,0 +1,15 @@
+# Bỏ qua node_modules ở mọi thư mục con
+node_modules/
+
+# Thư mục build
+dist/
+dist-ssr/
+
+# File môi trường & local
+.env
+.env.*
+*.local
+
+# Rác hệ điều hành & IDE
+.DS_Store
+Thumbs.db
