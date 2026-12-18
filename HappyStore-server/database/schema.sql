@@ -1,0 +1,96 @@
+-- HappyStore – CSDL cửa hàng đồ chơi (MySQL 8 / MariaDB XAMPP)
+-- Chạy bằng MySQL Workbench hoặc phpMyAdmin (XAMPP)
+
+DROP DATABASE IF EXISTS happystore;
+CREATE DATABASE happystore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE happystore;
+
+-- ========== DANH MỤC ==========
+CREATE TABLE categories (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  code        VARCHAR(20)  NOT NULL UNIQUE,
+  name        VARCHAR(100) NOT NULL UNIQUE,
+  description VARCHAR(255) DEFAULT NULL,
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ========== THƯƠNG HIỆU ==========
+CREATE TABLE brands (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  name       VARCHAR(100) NOT NULL UNIQUE,
+  logo_url   VARCHAR(500) DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ========== SẢN PHẨM ==========
+CREATE TABLE products (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  code             VARCHAR(30)  NOT NULL UNIQUE,
+  name             VARCHAR(200) NOT NULL,
+  brand_id         INT DEFAULT NULL,
+  category_id      INT NOT NULL,
+  price            INT UNSIGNED NOT NULL,
+  original_price   INT UNSIGNED DEFAULT NULL,
+  discount_percent TINYINT UNSIGNED DEFAULT NULL,
+  promo_tag        VARCHAR(150) DEFAULT NULL,
+  description      TEXT,
+  stock            INT UNSIGNED NOT NULL DEFAULT 0,
+  is_new           BOOLEAN NOT NULL DEFAULT FALSE,
+  is_hot           BOOLEAN NOT NULL DEFAULT FALSE,
+  age_group        ENUM('1-3','3-6','6-12','12+') DEFAULT NULL,
+  min_age          TINYINT UNSIGNED DEFAULT NULL,
+  max_age          TINYINT UNSIGNED DEFAULT NULL,
+  image_url        VARCHAR(500) DEFAULT NULL,
+  images_json      JSON DEFAULT NULL,
+  created_at       DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (brand_id)    REFERENCES brands(id) ON DELETE SET NULL,
+  FOREIGN KEY (category_id) REFERENCES categories(id)
+);
+
+-- ========== NGƯỜI DÙNG ==========
+CREATE TABLE users (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  full_name     VARCHAR(100) NOT NULL,
+  email         VARCHAR(150) NOT NULL UNIQUE,
+  phone         VARCHAR(20)  DEFAULT NULL,
+  address       VARCHAR(255) DEFAULT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role          ENUM('customer','admin') NOT NULL DEFAULT 'customer',
+  locked        BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ========== ĐƠN HÀNG ==========
+CREATE TABLE orders (
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  user_id        INT DEFAULT NULL,
+  customer_name  VARCHAR(100) NOT NULL,
+  phone          VARCHAR(20)  NOT NULL,
+  address        VARCHAR(255) NOT NULL,
+  total          INT UNSIGNED NOT NULL,
+  shipping_fee   INT UNSIGNED NOT NULL DEFAULT 0,
+  status         ENUM('pending','confirmed','shipping','done','cancelled')
+                 NOT NULL DEFAULT 'pending',
+  note           VARCHAR(500) DEFAULT NULL,
+  created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- ========== CHI TIẾT ĐƠN ==========
+CREATE TABLE order_items (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  order_id    INT NOT NULL,
+  product_id  INT NOT NULL,
+  quantity    INT UNSIGNED NOT NULL,
+  unit_price  INT UNSIGNED NOT NULL,
+  FOREIGN KEY (order_id)   REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id)
+);
+
+-- Index hỗ trợ tìm kiếm
+CREATE INDEX idx_products_name     ON products(name);
+CREATE INDEX idx_products_category ON products(category_id);
+CREATE INDEX idx_products_age      ON products(age_group);
+CREATE INDEX idx_orders_user       ON orders(user_id);
+CREATE INDEX idx_orders_status     ON orders(status);

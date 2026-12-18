@@ -1,0 +1,151 @@
+-- HappyStore – dữ liệu mẫu
+USE happystore;
+
+-- ========== DANH MỤC ==========
+INSERT INTO categories (code, name, description) VALUES
+('MH', 'Mô hình & Xe',       'Xe mô hình, siêu xe, đường đua'),
+('LG', 'Lắp ghép',           'Lego, nam châm, khối xây dựng'),
+('TT', 'Tư duy & Rubik',     'Rubik, cờ, mê cung logic'),
+('BB', 'Đồ chơi bé',         'Đồ chơi an toàn cho trẻ 1–3 tuổi'),
+('NR', 'Nerf & Bắn',         'Súng Nerf, đạn xốp'),
+('PD', 'Play-Doh & Đất nặn', 'Đất nặn, máy làm kem'),
+('PK', 'Pokémon & Thẻ',      'Thẻ bài Pokémon TCG');
+
+-- ========== THƯƠNG HIỆU ==========
+INSERT INTO brands (name, logo_url) VALUES
+('BoldBrick',   '/images/Brand/lego.png'),
+('SpeedCraft',  '/images/Brand/hotwheels.jpg'),
+('SmartMind',   NULL),
+('TinyJoy',     NULL),
+('RoboLab',     NULL),
+('ArtPlay',     NULL),
+('MiniTrack',   '/images/Brand/rastar.png'),
+('WonderCube',  '/images/Brand/gen356.png'),
+('Hasbro Nerf', '/images/Brand/nerf.png'),
+('Play-Doh',    '/images/Brand/playdoh.jpg'),
+('Pokémon TCG', '/images/Brand/pokemontcg.png'),
+('Rastar',      '/images/Brand/rastar.png'),
+('Hot Wheels',  '/images/Brand/hotwheels.jpg');
+
+-- ========== SẢN PHẨM ==========
+INSERT INTO products
+  (code, name, brand_id, category_id, price, original_price, discount_percent,
+   promo_tag, description, stock, is_new, is_hot, age_group, min_age, max_age,
+   image_url, images_json)
+VALUES
+-- 1-3 tuổi
+('BBSP001', 'Bộ Xếp Tháp Silicon Mềm Chống Va Đập Cho Bé', 4, 4,
+  160000, 200000, 20, 'Ưu đãi cố định 20%',
+  'Tháp silicon mềm, an toàn cho bé tập cầm nắm và xếp chồng.', 20, FALSE, FALSE, '1-3', 1, 3,
+  '/images/playdoh-dogcare.jpg', JSON_ARRAY('/images/playdoh-dogcare.jpg')),
+
+('BBSP002', 'Xe Tập Đi Gỗ Bo Tròn Kèm Bảng Hoạt Hình', 4, 4,
+  380000, 420000, NULL, 'Bo góc an toàn cho bé',
+  'Xe tập đi gỗ bo góc, có bảng hoạt hình vui nhộn.', 9, TRUE, FALSE, '1-3', 1, 3,
+  '/images/playdoh-maylamkem.jpg', JSON_ARRAY('/images/playdoh-maylamkem.jpg')),
+
+('BBSP003', 'Bộ Trống Gõ Nhịp Điệu Âm Thanh Vui Nhộn', 6, 4,
+  215000, NULL, NULL, 'Rèn cảm thụ âm thanh',
+  'Bộ trống nhỏ giúp bé làm quen nhịp điệu và âm thanh.', 15, FALSE, TRUE, '1-3', 2, 3,
+  '/images/playdoh-dogcare.jpg', JSON_ARRAY('/images/playdoh-dogcare.jpg')),
+
+('MHSP001', 'Mô Hình Xe Đua Sưu Tầm Bản Giới Hạn MHSP001', 2, 1,
+  299000, 349000, NULL, 'Quà tặng sticker sưu tầm',
+  'Mô hình xe đua sưu tầm bản giới hạn, chi tiết sắc nét.', 12, TRUE, TRUE, '1-3', 1, 3,
+  '/images/hotwheels-FerrariSF90.jpg',
+  JSON_ARRAY('/images/hotwheels-FerrariSF90.jpg', '/images/Hotwheels-BNWM4GT3.jpg')),
+
+-- 3-6 tuổi
+('LGSP001', 'Bộ Lắp Ghép Sáng Tạo Trạm Vũ Trụ 480 Chi Tiết', 1, 2,
+  459000, 599000, NULL, 'Giảm sâu cuối tuần',
+  'Bộ lắp ghép trạm vũ trụ 480 chi tiết, phát triển tư duy không gian.', 7, TRUE, TRUE, '3-6', 3, 6,
+  '/images/lego-tauvutru.jpg',
+  JSON_ARRAY('/images/lego-tauvutru.jpg', '/images/subimages/sub-lego-tauvutru.jpg', '/images/subimages/sub-lego-tauvutru-2.jpg')),
+
+('TTSP001', 'Bộ Cờ Tư Duy Logic & Phản Xạ Nhanh Cho Bé', 3, 3,
+  240000, 300000, 20, 'Ưu đãi cố định 20%',
+  'Cờ tư duy logic giúp rèn phản xạ và khả năng suy luận.', 0, FALSE, FALSE, '3-6', 4, 6,
+  '/images/gen356-rubix3x3-maglev.jpg', JSON_ARRAY('/images/gen356-rubix3x3-maglev.jpg')),
+
+('LGSP002', 'Bộ Khối Nam Châm Ghép Hình 2D/3D 96 Miếng', 8, 2,
+  329000, 389000, NULL, 'Tặng kèm sách mẫu',
+  'Khối nam châm 96 miếng, ghép được cả 2D và 3D.', 14, TRUE, TRUE, '3-6', 3, 6,
+  '/images/lego-ferrari.jpg',
+  JSON_ARRAY('/images/lego-ferrari.jpg', '/images/subimages/sub-lego-ferrari.jpg')),
+
+('TTSP002', 'Bảng Ghép Chữ & Đếm Số Nam Châm Hai Mặt', 3, 3,
+  179000, NULL, NULL, 'Chuẩn bị vào lớp 1',
+  'Bảng nam châm hai mặt: chữ cái và số đếm.', 18, FALSE, FALSE, '3-6', 4, 6,
+  '/images/gen356-rubix3x3-v100maglev.jpg', JSON_ARRAY('/images/gen356-rubix3x3-v100maglev.jpg')),
+
+-- 6-12 tuổi
+('MHSP002', 'Mô Hình Xe Địa Hình Off-Road Tỷ Lệ 1:18', 7, 1,
+  120000, 150000, 20, 'Ưu đãi cố định 20%',
+  'Xe địa hình tỷ lệ 1:18, chi tiết cao, sưu tầm.', 11, FALSE, TRUE, '6-12', 6, 12,
+  '/images/rastar-lamborghinihuracan.jpg',
+  JSON_ARRAY('/images/rastar-lamborghinihuracan.jpg', '/images/subimages/sub-rastar-lamborghinihuracan.jpg')),
+
+('LGSP003', 'Bộ Lắp Ráp Robot Khám Phá 620 Chi Tiết', 5, 2,
+  540000, 620000, NULL, 'Hàng mới về kho',
+  'Robot khám phá 620 chi tiết, lắp ráp theo hướng dẫn.', 6, TRUE, TRUE, '6-12', 7, 12,
+  '/images/lego-ferrari.jpg',
+  JSON_ARRAY('/images/lego-ferrari.jpg', '/images/subimages/sub-lego-ferrari-2.jpg')),
+
+('TTSP003', 'Rubiks SpeedCube 3x3 Nam Châm Chống Kẹt', 8, 3,
+  195000, NULL, NULL, 'Luyện tốc độ tay & mắt',
+  'SpeedCube 3x3 nam châm, xoay mượt, chống kẹt.', 25, FALSE, FALSE, '6-12', 6, 12,
+  '/images/gen356-rubix3x3-maglev.jpg',
+  JSON_ARRAY('/images/gen356-rubix3x3-maglev.jpg', '/images/subimages/sub-gen356-maglev-2.jpg', '/images/subimages/sub-gen356-maglev-3.jpg')),
+
+('MHSP003', 'Đường Đua Đôi Mini Lắp Ghép Có Đèn LED', 7, 1,
+  410000, 460000, NULL, 'Chơi đôi cực vui',
+  'Đường đua đôi mini có đèn LED, lắp ghép linh hoạt.', 8, TRUE, FALSE, '6-12', 8, 12,
+  '/images/rastar-xedieukhien-fera.jpg',
+  JSON_ARRAY('/images/rastar-xedieukhien-fera.jpg', '/images/subimages/sub-rastar-ferrari.jpg')),
+
+-- 12+ tuổi
+('MHSP004', 'Mô Hình Siêu Xe Thể Thao Hợp Kim Đúc', 2, 1,
+  400000, 500000, 20, 'Ưu đãi cố định 20%',
+  'Siêu xe thể thao hợp kim đúc, sưu tầm cao cấp.', 5, FALSE, TRUE, '12+', 12, 99,
+  '/images/hotwheels-FerrariSF90.jpg',
+  JSON_ARRAY('/images/hotwheels-FerrariSF90.jpg', '/images/Hotwheels-BNWM4GT3.jpg')),
+
+('LGSP004', 'Mô Hình Kiến Trúc Phố Cổ 1.250 Mảnh Ghép', 1, 2,
+  780000, 890000, NULL, 'Trưng bày góc bàn làm việc',
+  'Mô hình phố cổ 1250 mảnh, phù hợp trưng bày.', 4, TRUE, TRUE, '12+', 12, 99,
+  '/images/lego-tauvutru.jpg',
+  JSON_ARRAY('/images/lego-tauvutru.jpg', '/images/subimages/sub-lego-tauvutru-3.jpg')),
+
+('TTSP004', 'Bộ Mê Cung Logic 3D Thử Thách 120 Cấp Độ', 3, 3,
+  265000, NULL, NULL, 'Thử thách tư duy không gian',
+  'Mê cung logic 3D với 120 cấp độ tăng dần.', 13, FALSE, FALSE, '12+', 12, 99,
+  '/images/gen356-rubix3x3-v100maglev.jpg',
+  JSON_ARRAY('/images/gen356-rubix3x3-v100maglev.jpg', '/images/subimages/sub-gen356-v100.jpg')),
+
+('MHSP005', 'Mô Hình Phi Thuyền Sưu Tầm Phiên Bản Đen Vàng', 5, 1,
+  650000, 720000, NULL, 'Đánh số từng hộp sưu tầm',
+  'Phi thuyền sưu tầm phiên bản đen-vàng, đánh số giới hạn.', 3, TRUE, FALSE, '12+', 14, 99,
+  '/images/Nerf-Hasbro.jpg',
+  JSON_ARRAY('/images/Nerf-Hasbro.jpg', '/images/nerf-nernseries.jpg')),
+
+-- Thêm sản phẩm khớp ảnh thật
+('NRSP001', 'Súng Nerf N-Strike Elite Series', 9, 5,
+  450000, 520000, NULL, 'Hàng chính hãng Hasbro',
+  'Súng Nerf N-Strike Elite, đạn xốp an toàn.', 10, TRUE, TRUE, '6-12', 8, 14,
+  '/images/nerf-nernseries.jpg',
+  JSON_ARRAY('/images/nerf-nernseries.jpg', '/images/subimages/sub-nerf-hasbro-2.jpg', '/images/Nerf-Hasbro.jpg')),
+
+('PDSP001', 'Play-Doh Máy Làm Kem Vui Nhộn', 10, 6,
+  289000, 350000, NULL, 'Kèm 4 màu đất nặn',
+  'Máy làm kem Play-Doh, kèm đất nặn nhiều màu.', 16, FALSE, TRUE, '3-6', 3, 8,
+  '/images/playdoh-maylamkem.jpg', JSON_ARRAY('/images/playdoh-maylamkem.jpg')),
+
+('PKSP001', 'Bộ Thẻ Pokémon Chaos Rising Booster', 11, 7,
+  125000, NULL, NULL, 'Hàng nhập khẩu',
+  'Booster pack Pokémon Chaos Rising, sưu tầm thẻ hiếm.', 30, TRUE, FALSE, '6-12', 6, 99,
+  '/images/pokemon-chaosrising.jpg', JSON_ARRAY('/images/pokemon-chaosrising.jpg')),
+
+('PKSP002', 'Bộ Thẻ Pokémon Delta Reign', 11, 7,
+  135000, NULL, NULL, 'Phiên bản mới',
+  'Bộ thẻ Pokémon Delta Reign mới nhất.', 22, TRUE, TRUE, '6-12', 6, 99,
+  '/images/pokemon-deltareign.jpg', JSON_ARRAY('/images/pokemon-deltareign.jpg'));
