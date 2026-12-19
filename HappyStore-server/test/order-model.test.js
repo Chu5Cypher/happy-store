@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { create } from '../src/models/order.model.js';
+import { create, findByUser } from '../src/models/order.model.js';
 
 function createFakeDatabase({ stock = 4, failOnItemInsert = false } = {}) {
   const state = {
@@ -113,4 +113,18 @@ test('order rolls back and releases its connection after a write failure', async
   assert.equal(state.committed, false);
   assert.equal(state.rolledBack, true);
   assert.equal(state.released, true);
+});
+
+test('my orders return database decimal totals as numbers', async () => {
+  const database = {
+    async query(sql, params) {
+      assert.match(sql, /WHERE user_id = \?/);
+      assert.deepEqual(params, [12]);
+      return [[{ id: 8, total: '350000.00', status: 'pending', createdAt: '2026-12-19' }]];
+    },
+  };
+
+  const orders = await findByUser(12, database);
+
+  assert.equal(orders[0].total, 350000);
 });

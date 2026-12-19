@@ -151,6 +151,13 @@ export function Header({
                   {currentUser.fullName}
                 </span>
               </div>
+              <Link
+                to="/my-orders"
+                className="site-header__auth-btn"
+                aria-current={location.pathname === '/my-orders' ? 'page' : undefined}
+              >
+                Đơn hàng
+              </Link>
               <button
                 type="button"
                 onClick={logout}

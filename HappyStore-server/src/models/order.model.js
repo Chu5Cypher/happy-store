@@ -102,11 +102,11 @@ export async function findById(id, executor = pool) {
   return { ...order, items };
 }
 
-export async function findByUser(userId) {
-  const [rows] = await pool.query(
+export async function findByUser(userId, database = pool) {
+  const [rows] = await database.query(
     `SELECT id, total, status, created_at AS createdAt
      FROM orders WHERE user_id = ? ORDER BY id DESC`,
     [userId]
   );
-  return rows;
+  return rows.map((row) => ({ ...row, total: Number(row.total) }));
 }

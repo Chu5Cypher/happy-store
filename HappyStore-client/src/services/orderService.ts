@@ -19,6 +19,6 @@ export type OrderSummary = {
   createdAt: string;
 };
 
-export function getMyOrders(): Promise<OrderSummary[]> {
-  return apiRequest<OrderSummary[]>('/orders/my');
+export function getMyOrders(signal?: AbortSignal): Promise<OrderSummary[]> {
+  return apiRequest<OrderSummary[]>('/orders/my', { signal });
 }
