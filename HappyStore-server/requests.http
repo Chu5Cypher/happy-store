@@ -1,0 +1,56 @@
+@base = http://localhost:4000/api
+
+### Health
+GET {{base}}/health
+
+### List all products
+GET {{base}}/products
+
+### Filter by name and HappyStore category code
+GET {{base}}/products?keyword=Rubik&categoryCode=TT
+
+### Get a product by ID
+GET {{base}}/products/1
+
+### Create a HappyStore product
+POST {{base}}/products
+Content-Type: application/json
+
+{
+  "code": "TTSP900",
+  "name": "Rubik thử thách HappyStore",
+  "brand": "WonderCube",
+  "categoryCode": "TT",
+  "price": 199000,
+  "stock": 8,
+  "ageGroup": "6-12",
+  "isNew": true,
+  "description": "Sản phẩm kiểm tra API."
+}
+
+### Invalid product (expected 400)
+POST {{base}}/products
+Content-Type: application/json
+
+{
+  "code": "",
+  "name": "",
+  "categoryCode": "",
+  "price": -1,
+  "stock": -1
+}
+
+### Update a product (replace 1 with the created ID)
+PUT {{base}}/products/1
+Content-Type: application/json
+
+{
+  "price": 179000,
+  "stock": 7
+}
+
+### Delete a product (expected 204; replace 1 with the created ID)
+DELETE {{base}}/products/1
+
+### Missing route (expected 404)
+GET {{base}}/not-a-route
