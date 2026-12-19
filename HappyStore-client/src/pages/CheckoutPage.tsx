@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../components/Layout';
+import { useAuth } from '../hooks/useAuth';
 import { createOrder } from '../services/orderService';
 import { getErrorMessage } from '../services/api';
 import './CheckoutPage.css';
@@ -14,11 +15,12 @@ interface CheckoutForm {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { cartItems, currentUser, handleClearCart, refreshProducts } = useStore();
+  const { cartItems, handleClearCart, refreshProducts } = useStore();
+  const { user } = useAuth();
   const [form, setForm] = useState<CheckoutForm>({
-    customerName: currentUser?.fullName ?? '',
-    phone: currentUser?.phone ?? '',
-    address: currentUser?.address ?? '',
+    customerName: user?.fullName ?? '',
+    phone: user?.phone ?? '',
+    address: user?.address ?? '',
     note: '',
   });
   const [error, setError] = useState('');
