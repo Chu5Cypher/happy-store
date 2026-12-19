@@ -1,10 +1,17 @@
 @base = http://localhost:4000/api
+@token = replace-with-a-development-token
 
 ### Health
 GET {{base}}/health
 
 ### List all products
 GET {{base}}/products
+
+### List HappyStore categories
+GET {{base}}/categories
+
+### Sort and paginate HappyStore products
+GET {{base}}/products?page=1&limit=8&sort=price_asc
 
 ### Filter by name and HappyStore category code
 GET {{base}}/products?keyword=Rubik&categoryCode=TT
@@ -54,3 +61,31 @@ DELETE {{base}}/products/1
 
 ### Missing route (expected 404)
 GET {{base}}/not-a-route
+
+### Create an order from current database stock and prices
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "customerName": "Nguyễn Minh Anh",
+  "phone": "0909123456",
+  "address": "12 Nguyễn Huệ, Quận 1, TP.HCM",
+  "items": [
+    { "productId": 1, "quantity": 2 },
+    { "productId": 2, "quantity": 1 }
+  ]
+}
+
+### Request more stock than available (expected 409)
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "customerName": "Nguyễn Minh Anh",
+  "phone": "0909123456",
+  "address": "12 Nguyễn Huệ, Quận 1, TP.HCM",
+  "items": [{ "productId": 1, "quantity": 99 }]
+}
+
+### Get an order (replace 1 with the created order ID)
+GET {{base}}/orders/1
