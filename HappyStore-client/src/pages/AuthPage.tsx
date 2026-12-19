@@ -1,109 +1,30 @@
-// #region Imports & Types
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useStore } from '../components/Layout';
+import { getErrorMessage } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
 import './AuthPage.css';
 
 export type AuthMode = 'login' | 'register';
 export type UserRole = 'customer' | 'admin';
 
-export interface CustomerAccount {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  address?: string;
-  role: UserRole;
+function getPostAuthPath(role: UserRole, requestedPath: string | null): string {
+  const safePath =
+    requestedPath?.startsWith('/') && !requestedPath.startsWith('//')
+      ? requestedPath
+      : null;
+  if (role === 'admin') return safePath ?? '/admin';
+  return safePath && safePath !== '/admin' ? safePath : '/';
 }
 
-interface StoredAccount extends CustomerAccount {
-  password: string;
-}
-
-interface AuthPageProps {
-  initialMode?: AuthMode;
-  onAuthSuccess?: (user: CustomerAccount) => void;
-  onBackHome?: () => void;
-}
-
-const USERS_STORAGE_KEY = 'happystore_users_v1';
-
-const DEFAULT_ADMIN_ACCOUNT: StoredAccount = {
-  id: 'admin_happystore_01',
-  fullName: 'Quản Trị Viên HappyStore',
-  email: 'admin@happystore.vn',
-  phone: '0900000000',
-  address: 'HappyStore HQ',
-  password: 'Admin@123',
-  role: 'admin',
-};
-
-function saveStoredUsers(users: StoredAccount[]) {
-  try {
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
-}
-
-function readStoredUsers(): StoredAccount[] {
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    const parsed: StoredAccount[] = raw
-      ? (JSON.parse(raw) as StoredAccount[])
-      : [];
-
-    const hasAdmin = parsed.some(
-      (u) =>
-        u.email.toLowerCase() === DEFAULT_ADMIN_ACCOUNT.email ||
-        u.role === 'admin'
-    );
-
-    if (!hasAdmin) {
-      const seeded = [DEFAULT_ADMIN_ACCOUNT, ...parsed];
-      saveStoredUsers(seeded);
-      return seeded;
-    }
-
-    return parsed.map((u) => ({
-      ...u,
-      role: u.role ?? 'customer',
-    }));
-  } catch {
-    return [DEFAULT_ADMIN_ACCOUNT];
-  }
-}
-// #endregion
-
-// #region AuthPage Component
-export function AuthPage({
-  initialMode: propInitialMode,
-  onAuthSuccess: propOnAuthSuccess,
-  onBackHome: propOnBackHome,
-}: AuthPageProps) {
+export function AuthPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const store = useStore();
+  const { user, loading: authLoading, error: authError, login, register, clearError } =
+    useAuth();
 
   const queryMode = searchParams.get('mode');
+  const mode: AuthMode = queryMode === 'register' ? 'register' : 'login';
   const redirectPath = searchParams.get('redirect');
-  const resolvedInitialMode: AuthMode =
-    propInitialMode ?? (queryMode === 'register' ? 'register' : 'login');
-
-  const handleAuthSuccess =
-    propOnAuthSuccess ??
-    ((user: CustomerAccount) => {
-      store.setCurrentUser(user);
-      if (user.role === 'admin') {
-        navigate(redirectPath || '/admin');
-        return;
-      }
-      navigate(redirectPath && redirectPath !== '/admin' ? redirectPath : '/');
-    });
-
-  const handleBackHome = propOnBackHome ?? (() => navigate('/'));
-
-  const [mode, setMode] = useState<AuthMode>(resolvedInitialMode);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -111,108 +32,79 @@ export function AuthPage({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    // Đảm bảo tài khoản admin luôn sẵn sàng ngay khi mở trang Auth
-    readStoredUsers();
-  }, []);
-
-  useEffect(() => {
-    setMode(resolvedInitialMode);
-    setErrorMsg('');
-  }, [resolvedInitialMode]);
+    if (!authLoading && user) {
+      navigate(getPostAuthPath(user.role, redirectPath), { replace: true });
+    }
+  }, [authLoading, navigate, redirectPath, user]);
 
   const switchMode = (next: AuthMode) => {
-    setMode(next);
     setErrorMsg('');
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
+    clearError();
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
       params.set('mode', next);
       return params;
     });
   };
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setErrorMsg('');
-
+    clearError();
     const cleanEmail = email.trim().toLowerCase();
-    const cleanPassword = password.trim();
 
-    if (!cleanEmail || !cleanPassword) {
-      setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
+    if (!cleanEmail || !password) {
+      setErrorMsg('Vui lòng nhập email và mật khẩu.');
       return;
     }
 
-    const users = readStoredUsers();
-
-    if (mode === 'login') {
-      const found = users.find(
-        (u) =>
-          (u.email.toLowerCase() === cleanEmail || u.phone === cleanEmail) &&
-          u.password === cleanPassword
-      );
-
-      if (!found) {
-        setErrorMsg(
-          'Email/Số điện thoại hoặc mật khẩu chưa đúng. Nếu chưa có tài khoản, hãy chuyển sang Đăng ký.'
-        );
+    if (mode === 'register') {
+      if (fullName.trim().length < 2) {
+        setErrorMsg('Vui lòng nhập họ tên (tối thiểu 2 ký tự).');
         return;
       }
+      if (!/^0\d{9}$/.test(phone.trim())) {
+        setErrorMsg('Số điện thoại gồm 10 số, bắt đầu bằng 0.');
+        return;
+      }
+      if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+        setErrorMsg('Mật khẩu cần ít nhất 8 ký tự, gồm chữ cái và chữ số.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMsg('Mật khẩu xác nhận chưa khớp.');
+        return;
+      }
+    }
 
-      const { password: _ignored, ...safeUser } = found;
-      handleAuthSuccess({
-        ...safeUser,
-        role: safeUser.role ?? 'customer',
+    setSubmitting(true);
+    try {
+      const authenticatedUser =
+        mode === 'login'
+          ? await login(cleanEmail, password)
+          : await register(
+              fullName.trim(),
+              cleanEmail,
+              phone.trim(),
+              address.trim(),
+              password
+            );
+      navigate(getPostAuthPath(authenticatedUser.role, redirectPath), {
+        replace: true,
       });
-      return;
+    } catch (requestError) {
+      setErrorMsg(getErrorMessage(requestError));
+    } finally {
+      setSubmitting(false);
     }
-
-    // Đăng ký tài khoản mới
-    if (!fullName.trim()) {
-      setErrorMsg('Vui lòng nhập họ và tên khách hàng.');
-      return;
-    }
-    if (!phone.trim()) {
-      setErrorMsg('Vui lòng nhập số điện thoại liên hệ.');
-      return;
-    }
-    if (cleanPassword.length < 6) {
-      setErrorMsg('Mật khẩu cần tối thiểu 6 ký tự.');
-      return;
-    }
-    if (cleanPassword !== confirmPassword.trim()) {
-      setErrorMsg('Mật khẩu xác nhận chưa khớp.');
-      return;
-    }
-
-    const duplicated = users.some(
-      (u) => u.email.toLowerCase() === cleanEmail || u.phone === phone.trim()
-    );
-    if (duplicated) {
-      setErrorMsg('Email hoặc số điện thoại này đã được đăng ký.');
-      return;
-    }
-
-    const newAccount: StoredAccount = {
-      id: `user_${Date.now()}`,
-      fullName: fullName.trim(),
-      email: cleanEmail,
-      phone: phone.trim(),
-      address: address.trim(),
-      password: cleanPassword,
-      role: 'customer',
-    };
-
-    saveStoredUsers([...users, newAccount]);
-    const { password: _ignored, ...safeUser } = newAccount;
-    handleAuthSuccess(safeUser);
   };
 
   return (
     <div className="auth-page">
       <div className="auth-card">
-        {/* Cột trái giới thiệu */}
         <aside className="auth-aside">
           <div>
             <span className="auth-aside__badge">THÀNH VIÊN HAPPYSTORE</span>
@@ -220,27 +112,24 @@ export function AuthPage({
               Chào Mừng Đến Với <span>Thế Giới Đồ Chơi</span> Sáng Tạo
             </h1>
             <p className="auth-aside__desc">
-              Đăng nhập hoặc tạo tài khoản khách hàng để lưu giỏ hàng, tự động
-              điền thông tin giao hàng và theo dõi ưu đãi dành riêng cho bé.
+              Đăng nhập hoặc tạo tài khoản khách hàng để tự động điền thông tin
+              giao hàng và theo dõi các đơn hàng.
             </p>
-
             <ul className="auth-aside__perks">
               <li>Tự động điền thông tin nhận hàng khi thanh toán</li>
-              <li>Nhận thông báo sớm các mẫu đồ chơi hàng mới</li>
+              <li>Theo dõi trạng thái các đơn hàng</li>
               <li>Ưu đãi thành viên và miễn phí vận chuyển từ 500k</li>
             </ul>
           </div>
-
           <button
             type="button"
             className="auth-aside__back"
-            onClick={handleBackHome}
+            onClick={() => navigate('/')}
           >
             ← Quay lại cửa hàng
           </button>
         </aside>
 
-        {/* Cột phải Form */}
         <div className="auth-main">
           <div className="auth-tabs" role="tablist">
             <button
@@ -248,9 +137,7 @@ export function AuthPage({
               role="tab"
               aria-selected={mode === 'login'}
               onClick={() => switchMode('login')}
-              className={`auth-tab ${
-                mode === 'login' ? 'auth-tab--active' : ''
-              }`}
+              className={`auth-tab ${mode === 'login' ? 'auth-tab--active' : ''}`}
             >
               Đăng Nhập
             </button>
@@ -259,15 +146,13 @@ export function AuthPage({
               role="tab"
               aria-selected={mode === 'register'}
               onClick={() => switchMode('register')}
-              className={`auth-tab ${
-                mode === 'register' ? 'auth-tab--active' : ''
-              }`}
+              className={`auth-tab ${mode === 'register' ? 'auth-tab--active' : ''}`}
             >
               Đăng Ký
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="auth-form">
+          <form onSubmit={handleSubmit} className="auth-form" noValidate>
             {mode === 'register' && (
               <div className="auth-field">
                 <label className="auth-field__label" htmlFor="auth-fullname">
@@ -276,29 +161,28 @@ export function AuthPage({
                 <input
                   id="auth-fullname"
                   type="text"
+                  required
                   className="auth-field__input"
                   placeholder="Ví dụ: Nguyễn Minh Anh"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(event) => setFullName(event.target.value)}
                 />
               </div>
             )}
 
             <div className="auth-field">
               <label className="auth-field__label" htmlFor="auth-email">
-                {mode === 'login' ? 'Email hoặc Số điện thoại *' : 'Email *'}
+                Email *
               </label>
               <input
                 id="auth-email"
-                type={mode === 'login' ? 'text' : 'email'}
+                type="email"
+                required
+                autoComplete="email"
                 className="auth-field__input"
-                placeholder={
-                  mode === 'login'
-                    ? 'nhapemail@example.com hoặc 0909...'
-                    : 'nhapemail@example.com'
-                }
+                placeholder="nhapemail@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(event) => setEmail(event.target.value)}
               />
             </div>
 
@@ -311,10 +195,12 @@ export function AuthPage({
                   <input
                     id="auth-phone"
                     type="tel"
+                    required
+                    autoComplete="tel"
                     className="auth-field__input"
                     placeholder="0909 123 456"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(event) => setPhone(event.target.value)}
                   />
                 </div>
 
@@ -325,10 +211,11 @@ export function AuthPage({
                   <input
                     id="auth-address"
                     type="text"
+                    autoComplete="street-address"
                     className="auth-field__input"
                     placeholder="Số nhà, đường, phường/xã, quận/huyện..."
                     value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    onChange={(event) => setAddress(event.target.value)}
                   />
                 </div>
               </>
@@ -341,10 +228,12 @@ export function AuthPage({
               <input
                 id="auth-password"
                 type="password"
+                required
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 className="auth-field__input"
-                placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)"
+                placeholder={mode === 'login' ? 'Nhập mật khẩu' : 'Tối thiểu 8 ký tự, gồm chữ và số'}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(event) => setPassword(event.target.value)}
               />
             </div>
 
@@ -356,22 +245,28 @@ export function AuthPage({
                 <input
                   id="auth-confirm"
                   type="password"
+                  required
+                  autoComplete="new-password"
                   className="auth-field__input"
                   placeholder="Xác nhận lại mật khẩu"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
                 />
               </div>
             )}
 
-            {errorMsg && (
+            {(errorMsg || authError) && (
               <div className="auth-error" role="alert">
-                {errorMsg}
+                {errorMsg || authError}
               </div>
             )}
 
-            <button type="submit" className="auth-submit">
-              {mode === 'login' ? 'Đăng Nhập Ngay' : 'Tạo Tài Khoản Khách Hàng'}
+            <button type="submit" className="auth-submit" disabled={submitting}>
+              {submitting
+                ? 'Đang xử lý...'
+                : mode === 'login'
+                  ? 'Đăng Nhập Ngay'
+                  : 'Tạo Tài Khoản Khách Hàng'}
             </button>
           </form>
 
@@ -397,4 +292,3 @@ export function AuthPage({
     </div>
   );
 }
-// #endregion

@@ -22,7 +22,9 @@ import { getErrorMessage } from '../services/api';
 import type { ProductQuery } from '../types/api';
 import type { ProductItem } from './ProductCard';
 import type { CartEntry } from '../pages/CartPage';
-import type { AuthMode, CustomerAccount } from '../pages/AuthPage';
+import type { AuthMode } from '../pages/AuthPage';
+import type { User } from '../types/auth';
+import { useAuth } from '../hooks/useAuth';
 // #endregion
 
 // #region Types & Storage Keys
@@ -34,7 +36,6 @@ const INITIAL_FILTERS: SearchFilterState = {
 };
 
 const CART_STORAGE_KEY = 'happystore_cart_v1';
-const CURRENT_USER_STORAGE_KEY = 'happystore_current_user_v1';
 const WISHLIST_STORAGE_KEY = 'happystore_wishlist_v1';
 
 function makeProductQuery(filters: SearchFilterState): ProductQuery {
@@ -63,8 +64,7 @@ interface StoreContextValue {
   cartItems: CartEntry[];
   cartCount: number;
   wishlistIds: (number | string)[];
-  currentUser: CustomerAccount | null;
-  setCurrentUser: (user: CustomerAccount | null) => void;
+  currentUser: User | null;
   handleAddToCart: (product: ProductItem, event?: MouseEvent<HTMLButtonElement>) => void;
   handleUpdateQuantity: (productId: number | string, delta: number) => void;
   handleRemoveCartItem: (productId: number | string) => void;
@@ -96,6 +96,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const { user: currentUser, logout: authLogout } = useAuth();
 
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [flyTasks, setFlyTasks] = useState<FlyBallTask[]>([]);
@@ -103,20 +104,6 @@ export default function Layout() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [productError, setProductError] = useState<string | null>(null);
-
-  const [currentUser, setCurrentUser] = useState<CustomerAccount | null>(() => {
-    try {
-      const raw = localStorage.getItem(CURRENT_USER_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as CustomerAccount;
-      return {
-        ...parsed,
-        role: parsed.role ?? 'customer',
-      };
-    } catch {
-      return null;
-    }
-  });
 
   const [cartItems, setCartItems] = useState<CartEntry[]>(() => {
     try {
@@ -135,18 +122,6 @@ export default function Layout() {
       return [];
     }
   });
-
-  useEffect(() => {
-    try {
-      if (currentUser) {
-        localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser));
-      } else {
-        localStorage.removeItem(CURRENT_USER_STORAGE_KEY);
-      }
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn storage
-    }
-  }, [currentUser]);
 
   useEffect(() => {
     try {
@@ -398,11 +373,11 @@ export default function Layout() {
   );
 
   const logout = useCallback(() => {
-    setCurrentUser(null);
+    authLogout();
     if (location.pathname.startsWith('/admin')) {
       navigate('/');
     }
-  }, [location.pathname, navigate]);
+  }, [authLogout, location.pathname, navigate]);
 
   const resetFilters = useCallback(() => {
     setFilters(INITIAL_FILTERS);
@@ -429,7 +404,6 @@ export default function Layout() {
     cartCount,
     wishlistIds,
     currentUser,
-    setCurrentUser,
     handleAddToCart,
     handleUpdateQuantity,
     handleRemoveCartItem,
