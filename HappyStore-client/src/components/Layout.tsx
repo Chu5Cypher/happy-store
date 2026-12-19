@@ -467,9 +467,7 @@ export default function Layout() {
           setIsWishlistOpen(false);
           navigate('/cart');
         }}
-        currentUser={currentUser}
         onOpenAuth={openAuth}
-        onLogout={logout}
       />
 
       {!isAdminRoute && (

@@ -9,6 +9,16 @@ type ApiErrorPayload = {
   errors?: unknown;
 };
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 function readErrorMessage(payload: unknown): string | undefined {
   if (!payload || typeof payload !== 'object') return undefined;
   const data = payload as ApiErrorPayload;
@@ -57,8 +67,9 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    throw new Error(
-      readErrorMessage(payload) || `Máy chủ trả về lỗi HTTP ${response.status}`
+    throw new ApiError(
+      readErrorMessage(payload) || `Máy chủ trả về lỗi HTTP ${response.status}`,
+      response.status
     );
   }
   if (response.status === 204) return undefined as T;
