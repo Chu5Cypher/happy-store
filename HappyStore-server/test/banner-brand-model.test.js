@@ -16,6 +16,7 @@ test('active banners are ordered and expose their linked product target', async 
         targetProductId: '5',
         targetProductCode: 'LGSP001',
         targetProductName: 'Building set',
+        targetProductImageUrl: '/images/lego-tauvutru.jpg',
       }]];
     },
   };
@@ -25,6 +26,10 @@ test('active banners are ordered and expose their linked product target', async 
   assert.equal(banners[0].id, 2);
   assert.equal(banners[0].targetProductId, 5);
   assert.equal(banners[0].targetProductCode, 'LGSP001');
+  assert.equal(
+    banners[0].targetProductImageUrl,
+    '/images/lego-tauvutru.jpg'
+  );
 });
 
 test('brands return only configured logos for the storefront cells', async () => {
