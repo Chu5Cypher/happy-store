@@ -270,17 +270,22 @@ export function ProductDetailPage() {
           </div>
 
           {galleryImages.length > 1 && (
-            <div className="detail-gallery__thumbs">
+            <div
+              className="detail-gallery__all-images"
+              aria-label={`Tất cả ảnh của ${product.name}`}
+            >
               {galleryImages.map((src, idx) => (
                 <button
                   key={`${src}-${idx}`}
                   type="button"
                   onClick={() => setActiveImgIdx(idx)}
-                  className={`detail-thumb-btn ${
-                    idx === activeImgIdx ? 'detail-thumb-btn--active' : ''
+                  aria-label={`Xem ảnh sản phẩm ${idx + 1}`}
+                  aria-pressed={idx === activeImgIdx}
+                  className={`detail-gallery__image-card ${
+                    idx === activeImgIdx ? 'detail-gallery__image-card--active' : ''
                   }`}
                 >
-                  <img src={src} alt={`${product.name} góc ${idx + 1}`} />
+                  <img src={src} alt={`${product.name} - ảnh ${idx + 1}`} />
                 </button>
               ))}
             </div>

@@ -27,6 +27,18 @@ INSERT INTO brands (name, logo_url) VALUES
 ('Rastar',      '/images/Brand/rastar.png'),
 ('Hot Wheels',  '/images/Brand/hotwheels.jpg');
 
+UPDATE brands SET logo_url = '/images/Brand/lego.png' WHERE name = 'BoldBrick';
+UPDATE brands SET logo_url = '/images/Brand/hotwheels.jpg' WHERE name = 'SpeedCraft';
+UPDATE brands SET logo_url = '/images/Brand/gen356.png' WHERE name = 'SmartMind';
+UPDATE brands SET logo_url = '/images/Brand/playdoh.jpg' WHERE name = 'TinyJoy';
+UPDATE brands SET logo_url = '/images/Brand/nerf.png' WHERE name = 'RoboLab';
+UPDATE brands SET logo_url = '/images/Brand/panini.png' WHERE name = 'ArtPlay';
+UPDATE brands SET logo_url = '/images/Brand/rastar.png' WHERE name = 'MiniTrack';
+UPDATE brands SET logo_url = '/images/Brand/gen356.png' WHERE name = 'WonderCube';
+UPDATE brands SET logo_url = '/images/Brand/nerf.png' WHERE name = 'Hasbro Nerf';
+UPDATE brands SET logo_url = '/images/Brand/playdoh.jpg' WHERE name = 'Play-Doh';
+UPDATE brands SET logo_url = '/images/Brand/pokemontcg.png' WHERE name = 'Pokémon TCG';
+
 -- ========== SẢN PHẨM ==========
 INSERT INTO products
   (code, name, brand_id, category_id, price, original_price, discount_percent,
@@ -149,3 +161,52 @@ VALUES
   135000, NULL, NULL, 'Phiên bản mới',
   'Bộ thẻ Pokémon Delta Reign mới nhất.', 22, TRUE, TRUE, '6-12', 6, 99,
   '/images/pokemon-deltareign.jpg', JSON_ARRAY('/images/pokemon-deltareign.jpg'));
+
+-- ========== BANNER TRANG CHỦ ==========
+INSERT INTO banners
+  (slug, badge, title, subtitle, image_url, cta_label, product_id,
+   secondary_cta_label, highlight_note, sort_order, is_active)
+SELECT 'featured-racing-car', 'HÀNG MỚI • MÔ HÌNH SƯU TẦM',
+       'Khám Phá Thế Giới Xe Đua Sưu Tầm',
+       'Mô hình chi tiết sắc nét, lựa chọn nổi bật cho bé và góc trưng bày của bạn.',
+       '/images/hotwheels-FerrariSF90.jpg', 'Xem sản phẩm', p.id,
+       'Khám phá thêm', 'Mẫu xe sưu tầm đang được yêu thích', 1, TRUE
+FROM products p WHERE p.code = 'MHSP001'
+ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
+  subtitle = VALUES(subtitle), image_url = VALUES(image_url),
+  cta_label = VALUES(cta_label), product_id = VALUES(product_id),
+  secondary_cta_label = VALUES(secondary_cta_label),
+  highlight_note = VALUES(highlight_note), sort_order = VALUES(sort_order),
+  is_active = VALUES(is_active);
+
+INSERT INTO banners
+  (slug, badge, title, subtitle, image_url, cta_label, product_id,
+   secondary_cta_label, highlight_note, sort_order, is_active)
+SELECT 'creative-building-set', 'LẮP GHÉP & TƯ DUY',
+       'Lắp Ghép Thế Giới Sáng Tạo Của Riêng Bé',
+       'Khám phá những bộ lắp ghép giúp rèn luyện tư duy không gian và khả năng sáng tạo.',
+       '/images/lego-tauvutru.jpg', 'Xem bộ lắp ghép', p.id,
+       'Xem sản phẩm mới', 'Bộ lắp ghép 480 chi tiết', 2, TRUE
+FROM products p WHERE p.code = 'LGSP001'
+ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
+  subtitle = VALUES(subtitle), image_url = VALUES(image_url),
+  cta_label = VALUES(cta_label), product_id = VALUES(product_id),
+  secondary_cta_label = VALUES(secondary_cta_label),
+  highlight_note = VALUES(highlight_note), sort_order = VALUES(sort_order),
+  is_active = VALUES(is_active);
+
+INSERT INTO banners
+  (slug, badge, title, subtitle, image_url, cta_label, product_id,
+   secondary_cta_label, highlight_note, sort_order, is_active)
+SELECT 'smart-play-cube', 'THỬ THÁCH TƯ DUY',
+       'Chơi Vui Mỗi Ngày Cùng Đồ Chơi Trí Tuệ',
+       'Những trò chơi thú vị giúp bé luyện sự tập trung, phản xạ và tư duy logic.',
+       '/images/gen356-rubix3x3-maglev.jpg', 'Khám phá sản phẩm', p.id,
+       'Xem thêm đồ chơi', 'Khám phá bộ sưu tập Rubik', 3, TRUE
+FROM products p WHERE p.code = 'TTSP003'
+ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
+  subtitle = VALUES(subtitle), image_url = VALUES(image_url),
+  cta_label = VALUES(cta_label), product_id = VALUES(product_id),
+  secondary_cta_label = VALUES(secondary_cta_label),
+  highlight_note = VALUES(highlight_note), sort_order = VALUES(sort_order),
+  is_active = VALUES(is_active);

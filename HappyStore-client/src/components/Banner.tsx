@@ -1,84 +1,34 @@
-import { useEffect, useState } from 'react';
-
-export interface BannerSlide {
-  id: string;
-  badge: string;
-  title: string;
-  subtitle: string;
-  ctaLabel: string;
-  secondaryCtaLabel?: string;
-  highlightCode?: string;
-  highlightNote?: string;
-}
+import { useState } from 'react';
+import type { BannerSlide } from '../services/bannerService';
 
 interface BannerProps {
-  slides?: BannerSlide[];
-  initialIndex?: number;
+  slides: BannerSlide[];
   onPrimaryAction?: (slide: BannerSlide) => void;
   onSecondaryAction?: (slide: BannerSlide) => void;
 }
 
-export const DEFAULT_BANNERS: BannerSlide[] = [
-  {
-    id: 'bold-play-hero',
-    badge: 'BỘ SƯU TẬP MỚI • BOLD PLAY',
-    title: 'Khám Phá Đồ Chơi Sáng Tạo & Sưu Tầm Cực Chất',
-    subtitle:
-      'Từ mô hình lắp ghép, xe sưu tầm mã chuẩn đến đồ chơi trí tuệ an toàn — chọn nhanh cho bé và góc trưng bày của bạn.',
-    ctaLabel: 'Xem ngay sản phẩm',
-    secondaryCtaLabel: 'Hàng mới về',
-    highlightCode: 'MHSP001',
-    highlightNote: 'Bản giới hạn đang có sẵn',
-  },
-  {
-    id: 'assembly-collection',
-    badge: 'LẮP GHÉP & TƯ DUY',
-    title: 'Xây Dựng Thế Giới Riêng Với Bộ Lắp Ghép Cao Cấp',
-    subtitle:
-      'Rèn luyện khả năng tập trung, sáng tạo không gian và phối hợp tay - mắt với các bộ ghép mảnh chi tiết sắc nét.',
-    ctaLabel: 'Khám phá lắp ghép',
-    secondaryCtaLabel: 'Xem khuyến mãi',
-    highlightCode: 'LGSP004',
-    highlightNote: 'Ưu đãi combo cuối tuần',
-  },
-  {
-    id: 'smart-play-kids',
-    badge: 'AN TOÀN CHO BÉ',
-    title: 'Đồ Chơi Trí Tuệ & Vận Động Nhẹ Nhàng Mỗi Ngày',
-    subtitle:
-      'Chất liệu thân thiện, góc bo an toàn, màu sắc sinh động giúp bé vui học và phát triển kỹ năng tự nhiên.',
-    ctaLabel: 'Chọn cho bé ngay',
-    secondaryCtaLabel: 'Tất cả danh mục',
-    highlightCode: 'BBSP002',
-    highlightNote: 'Được phụ huynh tin chọn',
-  },
-];
-
 export function Banner({
-  slides = DEFAULT_BANNERS,
-  initialIndex = 0,
+  slides,
   onPrimaryAction,
   onSecondaryAction,
 }: BannerProps) {
-  const safeSlides = slides.length > 0 ? slides : DEFAULT_BANNERS;
-  const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  useEffect(() => {
-    setActiveIndex((prev) => (prev < safeSlides.length ? prev : 0));
-  }, [safeSlides.length]);
+  if (slides.length === 0) return null;
 
-  const currentSlide = safeSlides[activeIndex] ?? safeSlides[0];
-  const hasMultipleSlides = safeSlides.length > 1;
+  const selectedIndex = Math.min(activeIndex, slides.length - 1);
+  const currentSlide = slides[selectedIndex];
+  const hasMultipleSlides = slides.length > 1;
 
   const handlePrev = () => {
-    setActiveIndex((prev) =>
-      prev === 0 ? safeSlides.length - 1 : prev - 1
+    setActiveIndex((previous) =>
+      previous === 0 ? slides.length - 1 : previous - 1
     );
   };
 
   const handleNext = () => {
-    setActiveIndex((prev) =>
-      prev === safeSlides.length - 1 ? 0 : prev + 1
+    setActiveIndex((previous) =>
+      previous === slides.length - 1 ? 0 : previous + 1
     );
   };
 
@@ -90,7 +40,7 @@ export function Banner({
             <span className="hero-banner__badge">{currentSlide.badge}</span>
             {hasMultipleSlides && (
               <span className="hero-banner__counter">
-                {activeIndex + 1} / {safeSlides.length}
+                {selectedIndex + 1} / {slides.length}
               </span>
             )}
           </div>
@@ -102,6 +52,7 @@ export function Banner({
             <button
               type="button"
               onClick={() => onPrimaryAction?.(currentSlide)}
+              disabled={currentSlide.targetProductId === null}
               className="hero-banner__btn hero-banner__btn--primary"
             >
               {currentSlide.ctaLabel}
@@ -119,31 +70,33 @@ export function Banner({
           </div>
         </div>
 
-        {(currentSlide.highlightCode || currentSlide.highlightNote) && (
-          <aside className="hero-banner__card" aria-label="Sản phẩm tiêu điểm">
-            <span className="hero-banner__card-label">MÃ NỔI BẬT</span>
-            {currentSlide.highlightCode && (
-              <div className="hero-banner__card-code">
-                {currentSlide.highlightCode}
-              </div>
-            )}
-            {currentSlide.highlightNote && (
+        <div className="hero-banner__media">
+          <img
+            src={currentSlide.imageUrl}
+            alt={currentSlide.targetProductName ?? currentSlide.title}
+            className="hero-banner__image"
+          />
+          {currentSlide.highlightNote && (
+            <aside className="hero-banner__card" aria-label="Sản phẩm tiêu điểm">
+              <span className="hero-banner__card-label">
+                {currentSlide.targetProductCode ?? 'SẢN PHẨM NỔI BẬT'}
+              </span>
               <div className="hero-banner__card-note">
                 {currentSlide.highlightNote}
               </div>
-            )}
-          </aside>
-        )}
+            </aside>
+          )}
+        </div>
       </div>
 
       {hasMultipleSlides && (
         <div className="hero-banner__controls" aria-label="Chuyển banner">
           <div className="hero-banner__dots">
-            {safeSlides.map((item, index) => {
-              const isSelected = index === activeIndex;
+            {slides.map((slide, index) => {
+              const isSelected = index === selectedIndex;
               return (
                 <button
-                  key={item.id}
+                  key={slide.id}
                   type="button"
                   onClick={() => setActiveIndex(index)}
                   aria-label={`Chuyển đến banner ${index + 1}`}
