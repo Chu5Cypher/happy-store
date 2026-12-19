@@ -48,6 +48,7 @@ interface ProductFormState {
   isHot: boolean;
   promoTag: string;
   imageUrl: string;
+  images: string[];
   description: string;
 }
 
@@ -148,6 +149,7 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   isHot: false,
   promoTag: '',
   imageUrl: '',
+  images: [],
   description: '',
 };
 
@@ -447,6 +449,7 @@ export default function AdminPage() {
       isHot: Boolean(item.isHot),
       promoTag: item.promoTag ?? '',
       imageUrl: firstImg,
+      images: item.images ?? [],
       description: item.description ?? '',
     });
     setProductError('');
@@ -503,8 +506,13 @@ export default function AdminPage() {
       promoTag: productForm.promoTag.trim() || undefined,
       description: productForm.description.trim(),
       images: productForm.imageUrl.trim()
-        ? [productForm.imageUrl.trim()]
-        : [],
+        ? [
+            productForm.imageUrl.trim(),
+            ...productForm.images.filter(
+              (image) => image !== productForm.imageUrl.trim()
+            ),
+          ]
+        : productForm.images,
     };
 
     setSavingProduct(true);
