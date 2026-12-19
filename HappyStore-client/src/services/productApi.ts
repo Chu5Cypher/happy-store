@@ -1,331 +1,63 @@
-// #region Imports & API Config
-import type { AgeGroupKey, ProductItem } from '../components/ProductCard';
+import type { ProductItem } from '../components/ProductCard';
+import { apiRequest } from './api';
+import type { Category, ProductPage, ProductQuery } from '../types/api';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.replace(/\/+$/, '') || 'http://localhost:4000';
-// #endregion
+const PAGE_SIZE = 50;
 
-// #region Fallback Sample Products (16 items)
-export const FALLBACK_PRODUCTS: ProductItem[] = [
-  // --- Nhóm 1 - 3 tuổi (4 sản phẩm, mặc định khi vào trang) ---
-  {
-    id: 1,
-    code: 'MHSP001',
-    name: 'Mô Hình Xe Đua Sưu Tầm Bản Giới Hạn MHSP001',
-    brand: 'SpeedCraft',
-    categoryCode: 'MH',
-    price: 299000,
-    originalPrice: 349000,
-    promoTag: 'Quà tặng sticker sưu tầm',
-    isNew: true,
-    isHot: true,
-    ageGroup: '1-3',
-    minAge: 1,
-    maxAge: 3,
-    stock: 12,
-    images: [
-      '/images/products/mhsp001-1.png',
-      '/images/products/mhsp001-2.png',
-      '/images/products/mhsp001-3.png',
-    ],
-  },
-  {
-    id: 2,
-    code: 'BBSP001',
-    name: 'Bộ Xếp Tháp Silicon Mềm Chống Va Đập Cho Bé',
-    brand: 'TinyJoy',
-    categoryCode: 'BB',
-    price: 160000,
-    originalPrice: 200000,
-    discountPercent: 20,
-    promoTag: 'Ưu đãi cố định 20%',
-    isNew: false,
-    isHot: false,
-    ageGroup: '1-3',
-    minAge: 1,
-    maxAge: 3,
-    stock: 20,
-    images: ['/images/products/bbsp001-1.png', '/images/products/bbsp001-2.png'],
-  },
-  {
-    id: 3,
-    code: 'BBSP002',
-    name: 'Xe Tập Đi Gỗ Bo Tròn Kèm Bảng Hoạt Hình',
-    brand: 'TinyJoy',
-    categoryCode: 'BB',
-    price: 380000,
-    originalPrice: 420000,
-    promoTag: 'Bo góc an toàn cho bé',
-    isNew: true,
-    isHot: false,
-    ageGroup: '1-3',
-    minAge: 1,
-    maxAge: 3,
-    stock: 9,
-    images: ['/images/products/bbsp002-1.png'],
-  },
-  {
-    id: 4,
-    code: 'BBSP003',
-    name: 'Bộ Trống Gõ Nhịp Điệu Âm Thanh Vui Nhộn',
-    brand: 'ArtPlay',
-    categoryCode: 'BB',
-    price: 215000,
-    promoTag: 'Rèn cảm thụ âm thanh',
-    isNew: false,
-    isHot: true,
-    ageGroup: '1-3',
-    minAge: 2,
-    maxAge: 3,
-    stock: 15,
-    images: ['/images/products/bbsp003-1.png', '/images/products/bbsp003-2.png'],
-  },
-
-  // --- Nhóm 3 - 6 tuổi (4 sản phẩm) ---
-  {
-    id: 5,
-    code: 'LGSP001',
-    name: 'Bộ Lắp Ghép Sáng Tạo Trạm Vũ Trụ 480 Chi Tiết',
-    brand: 'BoldBrick',
-    categoryCode: 'LG',
-    price: 459000,
-    originalPrice: 599000,
-    promoTag: 'Giảm sâu cuối tuần',
-    isNew: true,
-    isHot: true,
-    ageGroup: '3-6',
-    minAge: 3,
-    maxAge: 6,
-    stock: 7,
-    images: ['/images/products/lgsp001-1.png', '/images/products/lgsp001-2.png'],
-  },
-  {
-    id: 6,
-    code: 'TTSP001',
-    name: 'Bộ Cờ Tư Duy Logic & Phản Xạ Nhanh Cho Bé',
-    brand: 'SmartMind',
-    categoryCode: 'TT',
-    price: 240000,
-    originalPrice: 300000,
-    discountPercent: 20,
-    promoTag: 'Ưu đãi cố định 20%',
-    isNew: false,
-    isHot: false,
-    ageGroup: '3-6',
-    minAge: 4,
-    maxAge: 6,
-    stock: 0,
-    images: ['/images/products/ttsp001-1.png'],
-  },
-  {
-    id: 7,
-    code: 'LGSP002',
-    name: 'Bộ Khối Nam Châm Ghép Hình 2D/3D 96 Miếng',
-    brand: 'WonderCube',
-    categoryCode: 'LG',
-    price: 329000,
-    originalPrice: 389000,
-    promoTag: 'Tặng kèm sách mẫu',
-    isNew: true,
-    isHot: true,
-    ageGroup: '3-6',
-    minAge: 3,
-    maxAge: 6,
-    stock: 14,
-    images: ['/images/products/lgsp002-1.png'],
-  },
-  {
-    id: 8,
-    code: 'TTSP002',
-    name: 'Bảng Ghép Chữ & Đếm Số Nam Châm Hai Mặt',
-    brand: 'SmartMind',
-    categoryCode: 'TT',
-    price: 179000,
-    promoTag: 'Chuẩn bị vào lớp 1',
-    isNew: false,
-    isHot: false,
-    ageGroup: '3-6',
-    minAge: 4,
-    maxAge: 6,
-    stock: 18,
-    images: ['/images/products/ttsp002-1.png'],
-  },
-
-  // --- Nhóm 6 - 12 tuổi (4 sản phẩm) ---
-  {
-    id: 9,
-    code: 'MHSP002',
-    name: 'Mô Hình Xe Địa Hình Off-Road Tỷ Lệ 1:18',
-    brand: 'MiniTrack',
-    categoryCode: 'MH',
-    price: 120000,
-    originalPrice: 150000,
-    discountPercent: 20,
-    promoTag: 'Ưu đãi cố định 20%',
-    isNew: false,
-    isHot: true,
-    ageGroup: '6-12',
-    minAge: 6,
-    maxAge: 12,
-    stock: 11,
-    images: ['/images/products/mhsp002-1.png', '/images/products/mhsp002-2.png'],
-  },
-  {
-    id: 10,
-    code: 'LGSP003',
-    name: 'Bộ Lắp Ráp Robot Khám Phá 620 Chi Tiết',
-    brand: 'RoboLab',
-    categoryCode: 'LG',
-    price: 540000,
-    originalPrice: 620000,
-    promoTag: 'Hàng mới về kho',
-    isNew: true,
-    isHot: true,
-    ageGroup: '6-12',
-    minAge: 7,
-    maxAge: 12,
-    stock: 6,
-    images: ['/images/products/lgsp003-1.png'],
-  },
-  {
-    id: 11,
-    code: 'TTSP003',
-    name: 'Rubiks SpeedCube 3x3 Nam Châm Chống Kẹt',
-    brand: 'WonderCube',
-    categoryCode: 'TT',
-    price: 195000,
-    promoTag: 'Luyện tốc độ tay & mắt',
-    isNew: false,
-    isHot: false,
-    ageGroup: '6-12',
-    minAge: 6,
-    maxAge: 12,
-    stock: 25,
-    images: ['/images/products/ttsp003-1.png'],
-  },
-  {
-    id: 12,
-    code: 'MHSP003',
-    name: 'Đường Đua Đôi Mini Lắp Ghép Có Đèn LED',
-    brand: 'MiniTrack',
-    categoryCode: 'MH',
-    price: 410000,
-    originalPrice: 460000,
-    promoTag: 'Chơi đôi cực vui',
-    isNew: true,
-    isHot: false,
-    ageGroup: '6-12',
-    minAge: 8,
-    maxAge: 12,
-    stock: 8,
-    images: ['/images/products/mhsp003-1.png'],
-  },
-
-  // --- Nhóm 12+ tuổi (4 sản phẩm) ---
-  {
-    id: 13,
-    code: 'MHSP004',
-    name: 'Mô Hình Siêu Xe Thể Thao Hợp Kim Đúc',
-    brand: 'SpeedCraft',
-    categoryCode: 'MH',
-    price: 400000,
-    originalPrice: 500000,
-    discountPercent: 20,
-    promoTag: 'Ưu đãi cố định 20%',
-    isNew: false,
-    isHot: true,
-    ageGroup: '12+',
-    minAge: 12,
-    maxAge: 99,
-    stock: 5,
-    images: ['/images/products/mhsp004-1.png', '/images/products/mhsp004-2.png'],
-  },
-  {
-    id: 14,
-    code: 'LGSP004',
-    name: 'Mô Hình Kiến Trúc Phố Cổ 1.250 Mảnh Ghép',
-    brand: 'BoldBrick',
-    categoryCode: 'LG',
-    price: 780000,
-    originalPrice: 890000,
-    promoTag: 'Trưng bày góc bàn làm việc',
-    isNew: true,
-    isHot: true,
-    ageGroup: '12+',
-    minAge: 12,
-    maxAge: 99,
-    stock: 4,
-    images: ['/images/products/lgsp004-1.png'],
-  },
-  {
-    id: 15,
-    code: 'TTSP004',
-    name: 'Bộ Mê Cung Logic 3D Thử Thách 120 Cấp Độ',
-    brand: 'SmartMind',
-    categoryCode: 'TT',
-    price: 265000,
-    promoTag: 'Thử thách tư duy không gian',
-    isNew: false,
-    isHot: false,
-    ageGroup: '12+',
-    minAge: 12,
-    maxAge: 99,
-    stock: 13,
-    images: ['/images/products/ttsp004-1.png'],
-  },
-  {
-    id: 16,
-    code: 'MHSP005',
-    name: 'Mô Hình Phi Thuyền Sưu Tầm Phiên Bản Đen Vàng',
-    brand: 'RoboLab',
-    categoryCode: 'MH',
-    price: 650000,
-    originalPrice: 720000,
-    promoTag: 'Đánh số từng hộp sưu tầm',
-    isNew: true,
-    isHot: false,
-    ageGroup: '12+',
-    minAge: 14,
-    maxAge: 99,
-    stock: 3,
-    images: ['/images/products/mhsp005-1.png'],
-  },
-];
-// #endregion
-
-// #region Fetch Products From Backend
-export async function fetchProducts(signal?: AbortSignal): Promise<ProductItem[]> {
-  const res = await fetch(`${API_BASE_URL}/api/products`, { signal });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+function toQueryString(query: ProductQuery, page: number): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...query, page, limit: PAGE_SIZE })) {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value));
+    }
   }
-
-  const payload = await res.json();
-  const list = Array.isArray(payload) ? payload : payload?.data;
-
-  if (!Array.isArray(list)) {
-    throw new Error('Định dạng dữ liệu /api/products không hợp lệ');
-  }
-
-  return list.map((item, idx) => ({
-    id: item.id ?? idx + 1,
-    code: String(item.code ?? `SP${idx + 1}`),
-    name: String(item.name ?? 'Sản phẩm đồ chơi'),
-    brand: item.brand ? String(item.brand) : 'HAPPYSTORE',
-    categoryCode: item.categoryCode ? String(item.categoryCode) : '',
-    price: Number(item.price) || 0,
-    originalPrice:
-      item.originalPrice != null ? Number(item.originalPrice) : undefined,
-    discountPercent:
-      item.discountPercent != null ? Number(item.discountPercent) : undefined,
-    promoTag: item.promoTag ? String(item.promoTag) : undefined,
-    isNew: Boolean(item.isNew),
-    isHot: Boolean(item.isHot),
-    ageGroup: item.ageGroup as AgeGroupKey | undefined,
-    minAge: item.minAge != null ? Number(item.minAge) : undefined,
-    maxAge: item.maxAge != null ? Number(item.maxAge) : undefined,
-    stock: Number(item.stock) || 0,
-    images: Array.isArray(item.images) ? item.images.filter(Boolean) : [],
-  }));
+  return params.toString();
 }
-// #endregion
+
+export async function fetchProducts(
+  signal?: AbortSignal,
+  query: ProductQuery = {}
+): Promise<ProductItem[]> {
+  const products: ProductItem[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages) {
+    const result = await apiRequest<ProductPage>(
+      `/products?${toQueryString(query, page)}`,
+      { signal }
+    );
+    if (!Array.isArray(result.items) || !Number.isInteger(result.totalPages)) {
+      throw new Error('Dữ liệu danh sách sản phẩm từ máy chủ không hợp lệ');
+    }
+    products.push(
+      ...result.items.map((product) => ({
+        ...product,
+        images: Array.isArray(product.images) ? product.images : [],
+      }))
+    );
+    totalPages = result.totalPages;
+    page += 1;
+  }
+
+  return products;
+}
+
+export async function fetchProductById(
+  id: number | string,
+  signal?: AbortSignal
+): Promise<ProductItem> {
+  return apiRequest<ProductItem>(`/products/${encodeURIComponent(id)}`, {
+    signal,
+  });
+}
+
+export async function fetchCategories(
+  signal?: AbortSignal
+): Promise<Category[]> {
+  const categories = await apiRequest<Category[]>('/categories', { signal });
+  if (!Array.isArray(categories)) {
+    throw new Error('Dữ liệu danh mục từ máy chủ không hợp lệ');
+  }
+  return categories;
+}

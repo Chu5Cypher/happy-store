@@ -1,7 +1,8 @@
 // #region Imports & Types
 import { useState, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import type { AuthMode, CustomerAccount } from '../pages/AuthPage';
+import type { AuthMode } from '../pages/AuthPage';
+import { useAuth } from '../hooks/useAuth';
 
 export type NavSection =
   | 'home'
@@ -19,9 +20,7 @@ interface HeaderProps {
   cartCount: number;
   onOpenCart: () => void;
   cartIconSrc?: string;
-  currentUser: CustomerAccount | null;
   onOpenAuth: (mode: AuthMode) => void;
-  onLogout: () => void;
 }
 
 const NAV_ITEMS: { key: NavSection; label: string }[] = [
@@ -43,12 +42,11 @@ export function Header({
   cartCount,
   onOpenCart,
   cartIconSrc = '/images/icons/shopping-store.png',
-  currentUser,
   onOpenAuth,
-  onLogout,
 }: HeaderProps) {
   const [iconError, setIconError] = useState(false);
   const location = useLocation();
+  const { user: currentUser, logout } = useAuth();
   const isAdminRoute = location.pathname.startsWith('/admin');
 
   const handleBrandKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -153,9 +151,16 @@ export function Header({
                   {currentUser.fullName}
                 </span>
               </div>
+              <Link
+                to="/my-orders"
+                className="site-header__auth-btn"
+                aria-current={location.pathname === '/my-orders' ? 'page' : undefined}
+              >
+                Đơn hàng
+              </Link>
               <button
                 type="button"
-                onClick={onLogout}
+                onClick={logout}
                 className="site-header__auth-btn site-header__auth-btn--logout"
               >
                 Đăng xuất

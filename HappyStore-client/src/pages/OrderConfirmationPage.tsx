@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import type { Order } from '../types/api';
+import { fetchOrderById } from '../services/orderService';
+import { getErrorMessage } from '../services/api';
+
+function formatVnd(amount: number): string {
+  return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
+}
+
+export default function OrderConfirmationPage() {
+  const { id } = useParams<{ id: string }>();
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const orderId = Number(id);
+    if (!Number.isSafeInteger(orderId) || orderId < 1) {
+      setError('Mã đơn hàng không hợp lệ.');
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    fetchOrderById(orderId, controller.signal)
+      .then(setOrder)
+      .catch((requestError: unknown) => {
+        if (!controller.signal.aborted) setError(getErrorMessage(requestError));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  if (loading) return <p className="order-page-status">Đang tải thông tin đơn hàng...</p>;
+  if (error || !order) {
+    return (
+      <section className="order-page-status" role={error ? 'alert' : 'status'}>
+        <h1>Không tải được đơn hàng</h1>
+        <p>{error || 'Không tìm thấy đơn hàng.'}</p>
+        <Link to="/products">Tiếp tục mua sắm</Link>
+      </section>
+    );
+  }
+
+  return (
+    <section className="order-confirmation">
+      <h1>Đặt hàng thành công</h1>
+      <p>
+        Mã đơn hàng <strong>#{order.id}</strong> đã được ghi nhận.
+      </p>
+      <p>Người nhận: {order.customerName}</p>
+      <p>Địa chỉ: {order.address}</p>
+      <p>Trạng thái: {order.status}</p>
+      <div className="order-confirmation__items">
+        {order.items.map((item) => (
+          <p key={item.productId}>
+            {item.name} × {item.quantity}
+            <span>{formatVnd(item.unitPrice * item.quantity)}</span>
+          </p>
+        ))}
+      </div>
+      <strong className="order-confirmation__total">
+        Tổng thanh toán <span>{formatVnd(order.total)}</span>
+      </strong>
+      <Link to="/products">Tiếp tục mua sắm</Link>
+    </section>
+  );
+}

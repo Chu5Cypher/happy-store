@@ -94,6 +94,7 @@ export function ProductsPage({
   const store = useStore();
 
   const allProducts = propAllProducts ?? store.products;
+  const { isLoading, productError, refreshProducts } = store;
   const filters = propFilters ?? store.filters;
   const wishlistIds = propWishlistIds ?? store.wishlistIds;
   const onToggleWishlist = propOnToggleWishlist ?? store.handleToggleWishlist;
@@ -399,7 +400,16 @@ export function ProductsPage({
             </span>
           </div>
 
-          {visibleProducts.length === 0 ? (
+          {productError ? (
+            <div role="alert">
+              <p>{productError}</p>
+              <button type="button" onClick={() => void refreshProducts()}>
+                Thử tải lại
+              </button>
+            </div>
+          ) : isLoading && allProducts.length === 0 ? (
+            <p role="status">Đang tải sản phẩm...</p>
+          ) : visibleProducts.length === 0 ? (
             <div className="cart-empty">
               <h2 className="cart-empty__title">
                 Không có sản phẩm khớp lựa chọn hiện tại

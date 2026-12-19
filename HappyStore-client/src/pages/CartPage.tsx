@@ -1,5 +1,6 @@
 // #region Imports & Types
-import { useEffect, useState, type MouseEvent } from 'react';
+import { type MouseEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { ProductCard, type ProductItem } from '../components/ProductCard';
 import { useStore } from '../components/Layout';
@@ -25,8 +26,6 @@ interface CartPageProps {
   onSelectProduct?: (product: ProductItem) => void;
   onContinueShopping?: () => void;
 }
-
-const ORDERS_STORAGE_KEY = 'happystore_orders_v1';
 
 function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
@@ -61,18 +60,6 @@ export function CartPage({
   const onContinueShopping =
     propOnContinueShopping ?? (() => navigate('/products'));
 
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerAddress, setCustomerAddress] = useState('');
-  const [orderSuccessCode, setOrderSuccessCode] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!store.currentUser) return;
-    setCustomerName((prev) => prev || store.currentUser?.fullName || '');
-    setCustomerPhone((prev) => prev || store.currentUser?.phone || '');
-    setCustomerAddress((prev) => prev || store.currentUser?.address || '');
-  }, [store.currentUser]);
-
   const totalQuantity = items.reduce((sum, entry) => sum + entry.quantity, 0);
   const subtotal = items.reduce(
     (sum, entry) => sum + entry.product.price * entry.quantity,
@@ -80,52 +67,6 @@ export function CartPage({
   );
   const shippingFee = subtotal === 0 || subtotal >= 500000 ? 0 : 30000;
   const grandTotal = subtotal + shippingFee;
-
-  const handleCheckout = () => {
-    if (items.length === 0) return;
-
-    const orderId = `DH${Date.now().toString().slice(-6)}`;
-    const newOrder = {
-      id: orderId,
-      createdAt: new Date().toLocaleString('vi-VN'),
-      customerName:
-        customerName.trim() || store.currentUser?.fullName || 'Khách vãng lai',
-      customerPhone:
-        customerPhone.trim() || store.currentUser?.phone || 'Chưa cung cấp',
-      customerAddress:
-        customerAddress.trim() || store.currentUser?.address || 'Chưa cung cấp',
-      items: items.map((entry) => ({
-        code: entry.product.code,
-        name: entry.product.name,
-        price: entry.product.price,
-        quantity: entry.quantity,
-      })),
-      subtotal,
-      shippingFee,
-      grandTotal,
-      status: 'pending' as const,
-    };
-
-    try {
-      const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
-      const existing = raw ? (JSON.parse(raw) as unknown[]) : [];
-      const nextOrders = Array.isArray(existing)
-        ? [newOrder, ...existing]
-        : [newOrder];
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(nextOrders));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn storage
-    }
-
-    // Trừ tồn kho tương ứng cho từng sản phẩm trong đơn
-    items.forEach(({ product, quantity }) => {
-      const nextStock = Math.max(0, (product.stock ?? 0) - quantity);
-      store.handleUpdateProductItem({ ...product, stock: nextStock });
-    });
-
-    setOrderSuccessCode(orderId);
-    onClearCart();
-  };
 
   return (
     <div className="cart-page">
@@ -153,13 +94,6 @@ export function CartPage({
           ← Tiếp tục chọn đồ chơi
         </button>
       </div>
-
-      {orderSuccessCode && (
-        <div className="cart-success-banner" role="status">
-          Đặt hàng thành công! Mã đơn <strong>#{orderSuccessCode}</strong> đã
-          được ghi nhận. HappyStore sẽ liên hệ xác nhận sớm nhất.
-        </div>
-      )}
 
       {/* Main Cart Content */}
       <div className="cart-layout">
@@ -262,36 +196,16 @@ export function CartPage({
             <span>{formatVnd(grandTotal)}</span>
           </div>
 
-          <input
-            type="text"
-            className="cart-summary__input"
-            placeholder="Họ và tên người nhận"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-          />
-          <input
-            type="tel"
-            className="cart-summary__input"
-            placeholder="Số điện thoại liên hệ"
-            value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
-          />
-          <input
-            type="text"
-            className="cart-summary__input"
-            placeholder="Địa chỉ giao hàng"
-            value={customerAddress}
-            onChange={(e) => setCustomerAddress(e.target.value)}
-          />
-
-          <button
-            type="button"
+          <Link
+            to="/checkout"
             className="cart-checkout-btn"
-            disabled={items.length === 0}
-            onClick={handleCheckout}
+            aria-disabled={items.length === 0}
+            onClick={(event) => {
+              if (items.length === 0) event.preventDefault();
+            }}
           >
             Xác Nhận Đặt Hàng
-          </button>
+          </Link>
 
           {items.length > 0 && (
             <button

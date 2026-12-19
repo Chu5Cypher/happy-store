@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'r
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getDiscountPercent, type ProductItem } from '../components/ProductCard';
 import { useStore } from '../components/Layout';
+import { getErrorMessage } from '../services/api';
+import { fetchProductById } from '../services/productApi';
 import './ProductDetailPage.css';
 
 export interface ProductReview {
@@ -57,17 +59,48 @@ export function ProductDetailPage() {
     handleAddToCart,
   } = useStore();
 
-  const product: ProductItem | null = useMemo(() => {
-    if (!id) return null;
-    const decoded = decodeURIComponent(id);
+  const decodedId = id ? decodeURIComponent(id) : '';
+  const productFromStore: ProductItem | null = useMemo(() => {
+    if (!decodedId) return null;
     return (
       products.find(
         (p) =>
-          String(p.id) === decoded ||
-          p.code.toLowerCase() === decoded.toLowerCase()
+          String(p.id) === decodedId ||
+          p.code.toLowerCase() === decodedId.toLowerCase()
       ) ?? null
     );
-  }, [products, id]);
+  }, [products, decodedId]);
+
+  const [remoteProduct, setRemoteProduct] = useState<{
+    id: string;
+    product: ProductItem;
+  } | null>(null);
+  const [detailLoading, setDetailLoading] = useState(true);
+  const [detailError, setDetailError] = useState('');
+  const product =
+    productFromStore ??
+    (remoteProduct?.id === decodedId ? remoteProduct.product : null);
+
+  useEffect(() => {
+    if (!decodedId || productFromStore) {
+      setDetailLoading(false);
+      setDetailError('');
+      return;
+    }
+
+    const controller = new AbortController();
+    setDetailLoading(true);
+    setDetailError('');
+    fetchProductById(decodedId, controller.signal)
+      .then((result) => setRemoteProduct({ id: decodedId, product: result }))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setDetailError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDetailLoading(false);
+      });
+    return () => controller.abort();
+  }, [decodedId, productFromStore]);
 
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [allReviews, setAllReviews] = useState<ProductReview[]>(() =>
@@ -102,18 +135,22 @@ export function ProductDetailPage() {
     saveAllReviews(allReviews);
   }, [allReviews]);
 
-  if (isLoading && !product) {
+  if ((isLoading || detailLoading) && !product) {
     return <p style={{ fontWeight: 700 }}>Đang tải chi tiết sản phẩm...</p>;
   }
 
-  if (!product) {
+  if (detailError || !product) {
     return (
       <section className="wishlist-drawer__empty">
         <h1 className="wishlist-drawer__empty-title">
-          Không tìm thấy sản phẩm
+          {detailError ? 'Không tải được sản phẩm' : 'Không tìm thấy sản phẩm'}
         </h1>
         <p className="wishlist-drawer__empty-desc" style={{ marginBottom: 16 }}>
-          Sản phẩm có mã/ID <strong>{id}</strong> không tồn tại hoặc đã ngừng kinh doanh.
+          {detailError || (
+            <>
+              Sản phẩm có mã/ID <strong>{id}</strong> không tồn tại hoặc đã ngừng kinh doanh.
+            </>
+          )}
         </p>
         <Link to="/products" className="detail-back-btn" style={{ display: 'inline-block' }}>
           ← Xem tất cả sản phẩm
@@ -123,29 +160,12 @@ export function ProductDetailPage() {
   }
 
   const isWishlisted = wishlistIds.includes(product.id);
-  const rawProduct = product as unknown as Record<string, unknown>;
   const productDescription =
-    typeof rawProduct.description === 'string' && rawProduct.description.trim()
-      ? rawProduct.description
+    typeof product.description === 'string' && product.description.trim()
+      ? product.description
       : 'Đồ chơi chính hãng tại HappyStore, chất liệu an toàn cho bé, thiết kế bền bỉ hỗ trợ phát triển tư duy và khả năng sáng tạo.';
 
-  const galleryImages: string[] = [];
-  if (Array.isArray(rawProduct.images)) {
-    for (const src of rawProduct.images) {
-      if (typeof src === 'string' && src && !galleryImages.includes(src)) {
-        galleryImages.push(src);
-      }
-    }
-  }
-  const singleCandidate =
-    rawProduct.imageUrl ?? rawProduct.image_url ?? rawProduct.image;
-  if (
-    typeof singleCandidate === 'string' &&
-    singleCandidate &&
-    !galleryImages.includes(singleCandidate)
-  ) {
-    galleryImages.unshift(singleCandidate);
-  }
+  const galleryImages = [...new Set(product.images ?? [])];
 
   const currentImage = galleryImages[activeImgIdx] ?? '';
   const discountPct = getDiscountPercent(product);

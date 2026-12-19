@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import app from '../src/app.js';
+
+let server;
+let baseUrl;
+
+before(async () => {
+  server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}/api`;
+});
+
+after(async () => {
+  await new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+});
+
+test('order and product-write endpoints require authentication before database access', async () => {
+  const requests = [
+    fetch(`${baseUrl}/auth/me`),
+    fetch(`${baseUrl}/orders/my`),
+    fetch(`${baseUrl}/orders`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+    fetch(`${baseUrl}/products`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+  ];
+  const responses = await Promise.all(requests);
+
+  assert.deepEqual(
+    responses.map((response) => response.status),
+    [401, 401, 401, 401]
+  );
+});
+
+test('registration validation runs before persistence', async () => {
+  const response = await fetch(`${baseUrl}/auth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'A',
+      email: 'bad',
+      phone: '123',
+      password: '12345678',
+    }),
+  });
+
+  assert.equal(response.status, 400);
+});

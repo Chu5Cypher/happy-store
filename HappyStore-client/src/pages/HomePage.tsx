@@ -9,7 +9,8 @@ export default function HomePage() {
   const {
     products,
     isLoading,
-    usingFallback,
+    productError,
+    refreshProducts,
     filters,
     setFilters,
     wishlistIds,
@@ -33,14 +34,17 @@ export default function HomePage() {
         onSecondaryAction={() => navigate('/new')}
       />
 
-      {usingFallback && (
-        <p style={{ fontSize: 13, color: '#475569', marginBottom: 14 }}>
-          Đang hiển thị dữ liệu mẫu cục bộ (chưa kết nối được API backend).
-        </p>
-      )}
-
-      {isLoading ? (
+      {productError ? (
+        <div role="alert">
+          <p>{productError}</p>
+          <button type="button" onClick={() => void refreshProducts()}>
+            Thử tải lại
+          </button>
+        </div>
+      ) : isLoading ? (
         <p style={{ fontWeight: 700 }}>Đang tải danh sách đồ chơi...</p>
+      ) : products.length === 0 ? (
+        <p role="status">Chưa có sản phẩm nào được đăng bán.</p>
       ) : (
         <StorefrontSections
           products={products}

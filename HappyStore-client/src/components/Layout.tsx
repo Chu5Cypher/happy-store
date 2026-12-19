@@ -17,10 +17,14 @@ import { Footer } from './Footer';
 import { FlyToCartLayer, type FlyBallTask } from './FlyToCartBall';
 import { WishlistDrawer } from './WishlistDrawer';
 import { ContactWidget } from './ContactWidget';
-import { FALLBACK_PRODUCTS, fetchProducts } from '../services/productApi';
+import { fetchProducts } from '../services/productApi';
+import { getErrorMessage } from '../services/api';
+import type { ProductQuery } from '../types/api';
 import type { ProductItem } from './ProductCard';
 import type { CartEntry } from '../pages/CartPage';
-import type { AuthMode, CustomerAccount } from '../pages/AuthPage';
+import type { AuthMode } from '../pages/AuthPage';
+import type { User } from '../types/auth';
+import { useAuth } from '../hooks/useAuth';
 // #endregion
 
 // #region Types & Storage Keys
@@ -32,22 +36,35 @@ const INITIAL_FILTERS: SearchFilterState = {
 };
 
 const CART_STORAGE_KEY = 'happystore_cart_v1';
-const CURRENT_USER_STORAGE_KEY = 'happystore_current_user_v1';
 const WISHLIST_STORAGE_KEY = 'happystore_wishlist_v1';
-const ADMIN_PRODUCTS_STORAGE_KEY = 'happystore_admin_products_v1';
+
+function makeProductQuery(filters: SearchFilterState): ProductQuery {
+  const query: ProductQuery = {
+    keyword: filters.keyword.trim() || undefined,
+    categoryCode: filters.categoryCode || undefined,
+    inStock: filters.onlyInStock ? true : undefined,
+  };
+  if (filters.priceRange === 'under-150k') query.priceMax = 149999;
+  if (filters.priceRange === '150k-300k') {
+    query.priceMin = 150000;
+    query.priceMax = 300000;
+  }
+  if (filters.priceRange === 'over-300k') query.priceMin = 300001;
+  return query;
+}
 
 interface StoreContextValue {
   products: ProductItem[];
   isLoading: boolean;
-  usingFallback: boolean;
+  productError: string | null;
+  refreshProducts: () => Promise<void>;
   filters: SearchFilterState;
   setFilters: Dispatch<SetStateAction<SearchFilterState>>;
   resetFilters: () => void;
   cartItems: CartEntry[];
   cartCount: number;
   wishlistIds: (number | string)[];
-  currentUser: CustomerAccount | null;
-  setCurrentUser: (user: CustomerAccount | null) => void;
+  currentUser: User | null;
   handleAddToCart: (product: ProductItem, event?: MouseEvent<HTMLButtonElement>) => void;
   handleUpdateQuantity: (productId: number | string, delta: number) => void;
   handleRemoveCartItem: (productId: number | string) => void;
@@ -72,24 +89,6 @@ export function useStore(): StoreContextValue {
   return ctx;
 }
 
-function readAdminSavedProducts(): ProductItem[] | null {
-  try {
-    const raw = localStorage.getItem(ADMIN_PRODUCTS_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as ProductItem[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveAdminProducts(list: ProductItem[]) {
-  try {
-    localStorage.setItem(ADMIN_PRODUCTS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
-}
 // #endregion
 
 // #region Layout Component
@@ -97,29 +96,14 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const { user: currentUser, logout: authLogout } = useAuth();
 
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [flyTasks, setFlyTasks] = useState<FlyBallTask[]>([]);
   const [filters, setFilters] = useState<SearchFilterState>(INITIAL_FILTERS);
-  const [products, setProducts] = useState<ProductItem[]>(
-    () => readAdminSavedProducts() ?? FALLBACK_PRODUCTS
-  );
+  const [products, setProducts] = useState<ProductItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
-
-  const [currentUser, setCurrentUser] = useState<CustomerAccount | null>(() => {
-    try {
-      const raw = localStorage.getItem(CURRENT_USER_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as CustomerAccount;
-      return {
-        ...parsed,
-        role: parsed.role ?? 'customer',
-      };
-    } catch {
-      return null;
-    }
-  });
+  const [productError, setProductError] = useState<string | null>(null);
 
   const [cartItems, setCartItems] = useState<CartEntry[]>(() => {
     try {
@@ -141,18 +125,6 @@ export default function Layout() {
 
   useEffect(() => {
     try {
-      if (currentUser) {
-        localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser));
-      } else {
-        localStorage.removeItem(CURRENT_USER_STORAGE_KEY);
-      }
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn storage
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
     } catch {
       // Bỏ qua nếu trình duyệt chặn storage
@@ -167,35 +139,40 @@ export default function Layout() {
     }
   }, [wishlistIds]);
 
-  useEffect(() => {
-    const cachedAdminList = readAdminSavedProducts();
-    if (cachedAdminList) {
-      setProducts(cachedAdminList);
-      setIsLoading(false);
-      setUsingFallback(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    (async () => {
-      setIsLoading(true);
-      try {
-        const data = await fetchProducts(controller.signal);
-        setProducts(data);
-        setUsingFallback(false);
-      } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
-          setProducts(FALLBACK_PRODUCTS);
-          setUsingFallback(true);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
+  const loadProducts = useCallback(
+    async (query: ProductQuery, signal?: AbortSignal) => {
+    setIsLoading(true);
+    setProductError(null);
+    try {
+      const data = await fetchProducts(signal, query);
+      setProducts(data);
+    } catch (error) {
+      if (!signal?.aborted) {
+        setProductError(getErrorMessage(error));
       }
-    })();
-    return () => controller.abort();
-  }, []);
+    } finally {
+      if (!signal?.aborted) setIsLoading(false);
+    }
+    },
+    []
+  );
+  const productQuery = useMemo(() => makeProductQuery(filters), [filters]);
+  const refreshProducts = useCallback(
+    () => loadProducts(productQuery),
+    [loadProducts, productQuery]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(
+      () => void loadProducts(productQuery, controller.signal),
+      350
+    );
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [loadProducts, productQuery]);
 
   // #region Scroll Header & SearchBar Behavior
   useEffect(() => {
@@ -343,29 +320,21 @@ export default function Layout() {
 
   // #region Admin Product CRUD
   const handleAddProductItem = useCallback((newItem: ProductItem) => {
-    setProducts((prev) => {
-      const next = [newItem, ...prev];
-      saveAdminProducts(next);
-      return next;
-    });
+    setProducts((prev) => [newItem, ...prev]);
   }, []);
 
   const handleUpdateProductItem = useCallback((updatedItem: ProductItem) => {
-    setProducts((prev) => {
-      const next = prev.map((p) =>
+    setProducts((prev) =>
+      prev.map((p) =>
         String(p.id) === String(updatedItem.id) ? updatedItem : p
-      );
-      saveAdminProducts(next);
-      return next;
-    });
+      )
+    );
   }, []);
 
   const handleDeleteProductItem = useCallback((productId: number | string) => {
-    setProducts((prev) => {
-      const next = prev.filter((p) => String(p.id) !== String(productId));
-      saveAdminProducts(next);
-      return next;
-    });
+    setProducts((prev) =>
+      prev.filter((p) => String(p.id) !== String(productId))
+    );
     setCartItems((prev) =>
       prev.filter((entry) => String(entry.product.id) !== String(productId))
     );
@@ -375,13 +344,8 @@ export default function Layout() {
   }, []);
 
   const handleResetAdminProducts = useCallback(() => {
-    try {
-      localStorage.removeItem(ADMIN_PRODUCTS_STORAGE_KEY);
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn storage
-    }
-    setProducts(FALLBACK_PRODUCTS);
-  }, []);
+    void refreshProducts();
+  }, [refreshProducts]);
   // #endregion
 
   const handleSelectNav = useCallback(
@@ -409,11 +373,11 @@ export default function Layout() {
   );
 
   const logout = useCallback(() => {
-    setCurrentUser(null);
+    authLogout();
     if (location.pathname.startsWith('/admin')) {
       navigate('/');
     }
-  }, [location.pathname, navigate]);
+  }, [authLogout, location.pathname, navigate]);
 
   const resetFilters = useCallback(() => {
     setFilters(INITIAL_FILTERS);
@@ -431,7 +395,8 @@ export default function Layout() {
   const contextValue: StoreContextValue = {
     products,
     isLoading,
-    usingFallback,
+    productError,
+    refreshProducts,
     filters,
     setFilters,
     resetFilters,
@@ -439,7 +404,6 @@ export default function Layout() {
     cartCount,
     wishlistIds,
     currentUser,
-    setCurrentUser,
     handleAddToCart,
     handleUpdateQuantity,
     handleRemoveCartItem,
@@ -477,9 +441,7 @@ export default function Layout() {
           setIsWishlistOpen(false);
           navigate('/cart');
         }}
-        currentUser={currentUser}
         onOpenAuth={openAuth}
-        onLogout={logout}
       />
 
       {!isAdminRoute && (

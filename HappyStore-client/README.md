@@ -1,32 +1,33 @@
-# React + TypeScript + Vite
+# HappyStore client
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+HappyStore is a React and TypeScript storefront. Product listings, product details,
+and checkout use the Express API in `../HappyStore-server`; there is no local
+sample-product or local-order fallback.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Install dependencies with `npm ci`.
+2. Copy `.env.example` to `.env`. Set `VITE_API_URL` to the server API base URL,
+   normally `http://localhost:4000/api`.
+3. Start the server from `../HappyStore-server` after configuring its local
+   `.env` and connecting it to the existing `happystore` MySQL database.
+4. Start the client with `npm run dev`.
 
-## React Compiler
+The server allows browser requests only from the configured `CLIENT_URL`.
+Update both local environment files if Vite selects a different port.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Checks
 
-## Expanding the Oxlint configuration
+- `npm run build` runs the TypeScript project build and Vite production build.
+- `npm run lint` runs Oxlint.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The UI maps the HappyStore product columns to `ProductItem`, including category
+code, brand, current price, age range, stock, and product images. Existing
+wishlist, cart, news, reviews, and support-chat browser state remain local.
+Orders and stock changes are recorded by the server, not browser storage.
+Registration, login, and session restoration use the API; bearer tokens are
+stored in browser local storage and sent with protected requests. Checkout,
+order confirmation, order history, and admin product changes require a
+server-verified account. Admin accounts must be provisioned with the server's
+`npm run create-admin` command; the client contains no default credentials or
+role editor.
