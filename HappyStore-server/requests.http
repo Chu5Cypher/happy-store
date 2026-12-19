@@ -45,6 +45,12 @@ GET {{base}}/products
 ### List HappyStore categories
 GET {{base}}/categories
 
+### Get active homepage banners and their linked product targets
+GET {{base}}/banners
+
+### Get featured brands with logo images
+GET {{base}}/brands
+
 ### Sort and paginate HappyStore products
 GET {{base}}/products?page=1&limit=8&sort=price_asc
 

@@ -21,6 +21,8 @@ import { fetchProducts } from '../services/productApi';
 import { getErrorMessage } from '../services/api';
 import type { ProductQuery } from '../types/api';
 import type { ProductItem } from './ProductCard';
+import type { Brand } from '../services/brandService';
+import { getBrands } from '../services/brandService';
 import type { CartEntry } from '../pages/CartPage';
 import type { AuthMode } from '../pages/AuthPage';
 import type { User } from '../types/auth';
@@ -57,6 +59,9 @@ interface StoreContextValue {
   products: ProductItem[];
   isLoading: boolean;
   productError: string | null;
+  brands: Brand[];
+  brandError: string | null;
+  retryBrands: () => void;
   refreshProducts: () => Promise<void>;
   filters: SearchFilterState;
   setFilters: Dispatch<SetStateAction<SearchFilterState>>;
@@ -104,6 +109,9 @@ export default function Layout() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [productError, setProductError] = useState<string | null>(null);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  const [brandError, setBrandError] = useState<string | null>(null);
+  const [brandReloadKey, setBrandReloadKey] = useState(0);
 
   const [cartItems, setCartItems] = useState<CartEntry[]>(() => {
     try {
@@ -173,6 +181,16 @@ export default function Layout() {
       controller.abort();
     };
   }, [loadProducts, productQuery]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getBrands(controller.signal)
+      .then(setBrands)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setBrandError(getErrorMessage(error));
+      });
+    return () => controller.abort();
+  }, [brandReloadKey]);
 
   // #region Scroll Header & SearchBar Behavior
   useEffect(() => {
@@ -396,6 +414,12 @@ export default function Layout() {
     products,
     isLoading,
     productError,
+    brands,
+    brandError,
+    retryBrands: () => {
+      setBrandError(null);
+      setBrandReloadKey((key) => key + 1);
+    },
     refreshProducts,
     filters,
     setFilters,

@@ -89,33 +89,32 @@
   margin-bottom: 4px;
 }
 
-.detail-gallery__thumbs {
-  display: flex;
+.detail-gallery__all-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 10px;
-  flex-wrap: wrap;
 }
 
-.detail-thumb-btn {
-  width: 68px;
-  height: 54px;
-  padding: 2px;
+.detail-gallery__image-card {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 6px;
   border-radius: 10px;
   border: 2px solid #cbd5e1;
-  background-color: #f8fafc;
+  background-color: #ffffff;
   cursor: pointer;
   overflow: hidden;
 }
 
-.detail-thumb-btn--active {
+.detail-gallery__image-card--active {
   border-color: #4f46e5;
-  box-shadow: 2px 2px 0px #1e293b;
+  box-shadow: 2px 2px 0 #1e293b;
 }
 
-.detail-thumb-btn img {
+.detail-gallery__image-card img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  border-radius: 7px;
+  object-fit: contain;
   display: block;
 }
 

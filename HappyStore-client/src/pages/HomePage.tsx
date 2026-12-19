@@ -1,13 +1,22 @@
 // src/pages/HomePage.tsx
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner } from '../components/Banner';
 import { StorefrontSections } from '../components/ProductCard';
 import { useStore } from '../components/Layout';
+import { getErrorMessage } from '../services/api';
+import { getBanners, type BannerSlide } from '../services/bannerService';
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const [banners, setBanners] = useState<BannerSlide[]>([]);
+  const [homeContentError, setHomeContentError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const {
     products,
+    brands,
+    brandError,
+    retryBrands,
     isLoading,
     productError,
     refreshProducts,
@@ -19,6 +28,26 @@ export default function HomePage() {
     handleSelectProduct,
   } = useStore();
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    getBanners(controller.signal)
+      .then((bannerRows) => {
+        if (active) {
+          setBanners(bannerRows);
+          setHomeContentError('');
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setHomeContentError(getErrorMessage(error));
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [reloadKey]);
+
   const handleSelectBrandFromHome = (brandName: string) => {
     setFilters({
       ...filters,
@@ -29,8 +58,30 @@ export default function HomePage() {
 
   return (
     <>
+      {(homeContentError || brandError) && (
+        <div role="alert" className="home-content-error">
+          <p>
+            Không tải được dữ liệu trang chủ:{' '}
+            {[homeContentError, brandError].filter(Boolean).join('; ')}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              retryBrands();
+              setReloadKey((key) => key + 1);
+            }}
+          >
+            Thử tải lại
+          </button>
+        </div>
+      )}
       <Banner
-        onPrimaryAction={() => navigate('/products')}
+        slides={banners}
+        onPrimaryAction={(slide) => {
+          if (slide.targetProductId !== null) {
+            navigate(`/products/${slide.targetProductId}`);
+          }
+        }}
         onSecondaryAction={() => navigate('/new')}
       />
 
@@ -48,6 +99,7 @@ export default function HomePage() {
       ) : (
         <StorefrontSections
           products={products}
+          brands={brands}
           wishlistIds={wishlistIds}
           onToggleWishlist={handleToggleWishlist}
           onAddToCart={handleAddToCart}

@@ -1,7 +1,6 @@
 // #region Imports & Types
 import { useMemo, useRef, useState } from 'react';
 import {
-  FEATURED_BRANDS_8,
   ProductCard,
   type AddToCartHandler,
   type AgeGroupKey,
@@ -94,6 +93,7 @@ export function ProductsPage({
   const store = useStore();
 
   const allProducts = propAllProducts ?? store.products;
+  const brands = store.brands;
   const { isLoading, productError, refreshProducts } = store;
   const filters = propFilters ?? store.filters;
   const wishlistIds = propWishlistIds ?? store.wishlistIds;
@@ -342,11 +342,11 @@ export function ProductsPage({
             >
               <span>Tất cả thương hiệu</span>
               <span className="products-sidebar__count">
-                {FEATURED_BRANDS_8.length}
+                {brands.length}
               </span>
             </button>
 
-            {FEATURED_BRANDS_8.map((brand) => {
+            {brands.map((brand) => {
               const count = allProducts.filter(
                 (p) =>
                   (p.brand ?? '').toLowerCase() === brand.name.toLowerCase()

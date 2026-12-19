@@ -27,10 +27,20 @@ recreates the database. Do not run it against an existing or valuable database.
 `database/seed.sql` inserts catalog fixtures and should not be re-run against a
 database that already contains those rows.
 
+For an existing HappyStore database, apply
+`database/migrations/20261219_add_banners_and_brand_logos.sql` in phpMyAdmin or
+MySQL Workbench. This additive migration creates the banner table, fills missing
+featured-brand logo paths, and seeds banners only for product codes already in
+the catalog. It does not drop or recreate the database. New installations can
+use the `banners` table in `database/schema.sql` and the banner rows in
+`database/seed.sql`.
+
 ## API and checks
 
 - `GET /api/health`
 - `POST /api/auth/register`, `POST /api/auth/login`, and `GET /api/auth/me`
+- `GET /api/banners` returns active homepage banners, images, and linked product
+  targets. `GET /api/brands` returns featured brands with configured logos.
 - Product reads are public. Product create, update, and delete require an
   authenticated admin.
 - `GET /api/categories`

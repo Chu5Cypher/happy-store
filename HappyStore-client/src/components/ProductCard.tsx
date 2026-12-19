@@ -1,5 +1,5 @@
 // #region Imports & Types
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import './ProductCard.css';
 
 export type AgeGroupKey = '1-3' | '3-6' | '6-12' | '12+';
@@ -25,7 +25,7 @@ export interface ProductItem {
 }
 
 export interface BrandLogoItem {
-  id: string;
+  id: string | number;
   name: string;
   logoUrl?: string;
   badgeText?: string;
@@ -46,24 +46,11 @@ interface ProductCardProps {
 // #endregion
 
 // #region Constants & Helpers
-const ANGLE_LABELS = ['Chính diện', 'Góc nghiêng', 'Chi tiết', 'Mở hộp'];
-
 const AGE_BUBBLES: { key: AgeGroupKey; label: string; sub: string }[] = [
   { key: '1-3', label: '1 - 3', sub: 'Tuổi chập chững' },
   { key: '3-6', label: '3 - 6', sub: 'Mầm non sáng tạo' },
   { key: '6-12', label: '6 - 12', sub: 'Tiểu học khám phá' },
   { key: '12+', label: '12+', sub: 'Sưu tầm & nâng cao' },
-];
-
-export const FEATURED_BRANDS_8: BrandLogoItem[] = [
-  { id: 'b1', name: 'BoldBrick', badgeText: 'BB' },
-  { id: 'b2', name: 'SpeedCraft', badgeText: 'SC' },
-  { id: 'b3', name: 'SmartMind', badgeText: 'SM' },
-  { id: 'b4', name: 'TinyJoy', badgeText: 'TJ' },
-  { id: 'b5', name: 'RoboLab', badgeText: 'RL' },
-  { id: 'b6', name: 'ArtPlay', badgeText: 'AP' },
-  { id: 'b7', name: 'MiniTrack', badgeText: 'MT' },
-  { id: 'b8', name: 'WonderCube', badgeText: 'WC' },
 ];
 
 function formatVnd(amount: number): string {
@@ -101,15 +88,8 @@ export function ProductCard({
   onSelectProduct,
 }: ProductCardProps) {
   const gallery = (product.images ?? []).filter(Boolean);
-  const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [imgError, setImgError] = useState(false);
-
-  useEffect(() => {
-    setActiveImgIndex(0);
-    setImgError(false);
-  }, [product.id, gallery.length]);
-
-  const currentImage = gallery[activeImgIndex];
+  const currentImage = gallery[0];
   const computedDiscount = getDiscountPercent(product);
   const isOutOfStock = product.stock <= 0;
 
@@ -155,44 +135,20 @@ export function ProductCard({
           {currentImage && !imgError ? (
             <img
               src={currentImage}
-              alt={`${product.name} - góc ${activeImgIndex + 1}`}
+              alt={product.name}
               className="product-card__img"
               onError={() => setImgError(true)}
             />
           ) : (
             <div className="product-card__placeholder">
               <span>{product.code}</span>
-              <small>Chưa có ảnh góc {activeImgIndex + 1}</small>
+              <small>Chưa có ảnh sản phẩm</small>
             </div>
           )}
         </div>
 
         {product.promoTag && (
           <div className="product-card__promo-strip">{product.promoTag}</div>
-        )}
-
-        {gallery.length > 1 && (
-          <div
-            className="product-card__thumbs"
-            aria-label={`Chọn góc ảnh cho ${product.code}`}
-          >
-            {gallery.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveImgIndex(idx);
-                  setImgError(false);
-                }}
-                className={`product-card__thumb-btn ${
-                  idx === activeImgIndex ? 'product-card__thumb-btn--active' : ''
-                }`}
-              >
-                {ANGLE_LABELS[idx] ?? `Góc ${idx + 1}`}
-              </button>
-            ))}
-          </div>
         )}
       </div>
 
@@ -400,7 +356,7 @@ interface StorefrontSectionsProps {
 
 export function StorefrontSections({
   products,
-  brands = FEATURED_BRANDS_8,
+  brands = [],
   wishlistIds = [],
   onToggleWishlist,
   onAddToCart,

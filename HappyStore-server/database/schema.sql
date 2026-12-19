@@ -48,6 +48,26 @@ CREATE TABLE products (
   FOREIGN KEY (category_id) REFERENCES categories(id)
 );
 
+-- ========== BANNER TRANG CHỦ ==========
+CREATE TABLE banners (
+  id                    INT AUTO_INCREMENT PRIMARY KEY,
+  slug                  VARCHAR(100) NOT NULL UNIQUE,
+  badge                 VARCHAR(100) NOT NULL,
+  title                 VARCHAR(255) NOT NULL,
+  subtitle              TEXT NOT NULL,
+  image_url             VARCHAR(500) NOT NULL,
+  cta_label             VARCHAR(100) NOT NULL DEFAULT 'Xem sản phẩm',
+  product_id            INT DEFAULT NULL,
+  secondary_cta_label  VARCHAR(100) DEFAULT NULL,
+  highlight_note        VARCHAR(255) DEFAULT NULL,
+  sort_order            SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  is_active             BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at            DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+  INDEX idx_banners_active_order (is_active, sort_order)
+);
+
 -- ========== NGƯỜI DÙNG ==========
 CREATE TABLE users (
   id            INT AUTO_INCREMENT PRIMARY KEY,

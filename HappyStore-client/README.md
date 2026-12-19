@@ -25,6 +25,11 @@ The UI maps the HappyStore product columns to `ProductItem`, including category
 code, brand, current price, age range, stock, and product images. Existing
 wishlist, cart, news, reviews, and support-chat browser state remain local.
 Orders and stock changes are recorded by the server, not browser storage.
+The home banner and featured brand tiles load from `/api/banners` and
+`/api/brands`; apply the additive banner migration before using the updated
+home page with an existing database. Banner calls open their associated product
+detail page. Product cards show one cover image, while the detail page displays
+the full image gallery.
 Registration, login, and session restoration use the API; bearer tokens are
 stored in browser local storage and sent with protected requests. Checkout,
 order confirmation, order history, and admin product changes require a
