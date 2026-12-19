@@ -25,3 +25,9 @@ The UI maps the HappyStore product columns to `ProductItem`, including category
 code, brand, current price, age range, stock, and product images. Existing
 wishlist, cart, news, reviews, and support-chat browser state remain local.
 Orders and stock changes are recorded by the server, not browser storage.
+Registration, login, and session restoration use the API; bearer tokens are
+stored in browser local storage and sent with protected requests. Checkout,
+order confirmation, order history, and admin product changes require a
+server-verified account. Admin accounts must be provisioned with the server's
+`npm run create-admin` command; the client contains no default credentials or
+role editor.

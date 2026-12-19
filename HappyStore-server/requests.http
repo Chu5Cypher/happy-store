@@ -1,8 +1,43 @@
 @base = http://localhost:4000/api
-@token = replace-with-a-development-token
+@customerToken = paste-a-customer-token-from-a-login-response
+@adminToken = paste-an-admin-token-from-a-login-response
 
 ### Health
 GET {{base}}/health
+
+### Register a local test customer (use a disposable email)
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Test Customer",
+  "email": "customer@example.test",
+  "phone": "0901234567",
+  "address": "12 Nguyen Hue, District 1",
+  "password": "replace-with-a-local-password-123"
+}
+
+### Log in after registering or provisioning an admin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@example.test",
+  "password": "replace-with-the-local-password"
+}
+
+### Log in as the provisioned administrator (replace with local values)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "replace-with-local-admin-email",
+  "password": "replace-with-local-admin-password"
+}
+
+### Verify the bearer token returned by login
+GET {{base}}/auth/me
+Authorization: Bearer {{customerToken}}
 
 ### List all products
 GET {{base}}/products
@@ -21,6 +56,7 @@ GET {{base}}/products/1
 
 ### Create a HappyStore product
 POST {{base}}/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -37,6 +73,7 @@ Content-Type: application/json
 
 ### Invalid product (expected 400)
 POST {{base}}/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -49,21 +86,31 @@ Content-Type: application/json
 
 ### Update a product (replace 1 with the created ID)
 PUT {{base}}/products/1
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
+  "code": "TTSP900",
+  "name": "Rubik thử thách HappyStore",
+  "brand": "WonderCube",
+  "categoryCode": "TT",
   "price": 179000,
-  "stock": 7
+  "stock": 7,
+  "ageGroup": "6-12",
+  "isNew": true,
+  "description": "Sản phẩm kiểm tra API."
 }
 
 ### Delete a product (expected 204; replace 1 with the created ID)
 DELETE {{base}}/products/1
+Authorization: Bearer {{adminToken}}
 
 ### Missing route (expected 404)
 GET {{base}}/not-a-route
 
 ### Create an order from current database stock and prices
 POST {{base}}/orders
+Authorization: Bearer {{customerToken}}
 Content-Type: application/json
 
 {
@@ -78,6 +125,7 @@ Content-Type: application/json
 
 ### Request more stock than available (expected 409)
 POST {{base}}/orders
+Authorization: Bearer {{customerToken}}
 Content-Type: application/json
 
 {
@@ -87,5 +135,10 @@ Content-Type: application/json
   "items": [{ "productId": 1, "quantity": 99 }]
 }
 
-### Get an order (replace 1 with the created order ID)
+### List orders owned by the authenticated user
+GET {{base}}/orders/my
+Authorization: Bearer {{customerToken}}
+
+### Get an order owned by the authenticated user (replace 1 with its ID)
 GET {{base}}/orders/1
+Authorization: Bearer {{customerToken}}
