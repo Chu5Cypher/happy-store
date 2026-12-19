@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../components/Layout';
+import { AdminBannerManager } from '../components/AdminBannerManager';
 import { getDiscountPercent, type ProductItem } from '../components/ProductCard';
 import {
   createProduct,
@@ -15,6 +16,7 @@ import './AdminPage.css';
 
 type AdminSectionKey =
   | 'products'
+  | 'banners'
   | 'inventory'
   | 'orders'
   | 'customers'
@@ -90,6 +92,12 @@ const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
     icon: '🧸',
     label: 'Sản phẩm đăng bán',
     description: 'Thêm, sửa, xóa và gắn nhãn sản phẩm',
+  },
+  {
+    key: 'banners',
+    icon: '🖼️',
+    label: 'Quản lý banner',
+    description: 'Tạo, chỉnh sửa, sắp xếp và liên kết banner với sản phẩm',
   },
   {
     key: 'inventory',
@@ -819,7 +827,8 @@ export default function AdminPage() {
 
           {ADMIN_MENU_ITEMS.map((entry) => {
             const isActive = activeMenu === entry.key;
-            const badgeVal = countsByMenu[entry.key];
+            const badgeVal =
+              entry.key === 'banners' ? null : countsByMenu[entry.key];
 
             return (
               <button
@@ -837,7 +846,9 @@ export default function AdminPage() {
                   </span>
                   <span className="admin-menu__label">{entry.label}</span>
                 </span>
-                <span className="admin-menu__badge">{badgeVal}</span>
+                {badgeVal !== null && (
+                  <span className="admin-menu__badge">{badgeVal}</span>
+                )}
               </button>
             );
           })}
@@ -1281,6 +1292,8 @@ export default function AdminPage() {
               </section>
             </>
           )}
+
+          {activeMenu === 'banners' && <AdminBannerManager products={products} />}
 
           {/* =============================================================== */}
           {/* 2. KHO HÀNG                                                     */}

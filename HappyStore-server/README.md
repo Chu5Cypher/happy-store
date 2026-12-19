@@ -34,6 +34,10 @@ featured-brand logo paths, and seeds banners only for product codes already in
 the catalog. It does not drop or recreate the database. New installations can
 use the `banners` table in `database/schema.sql` and the banner rows in
 `database/seed.sql`.
+To switch an existing database to the four supplied homepage banner images,
+also apply `database/migrations/20261219_use_banner_folder_images.sql`. Copy the
+matching image files into `HappyStore-client/public/images/banner`; the client
+displays them from that static directory.
 
 ## API and checks
 
@@ -41,6 +45,8 @@ use the `banners` table in `database/schema.sql` and the banner rows in
 - `POST /api/auth/register`, `POST /api/auth/login`, and `GET /api/auth/me`
 - `GET /api/banners` returns active homepage banners, images, and linked product
   targets. `GET /api/brands` returns featured brands with configured logos.
+- Banner management uses admin-only `GET /api/banners/admin`,
+  `POST /api/banners`, `PUT /api/banners/:id`, and `DELETE /api/banners/:id`.
 - Product reads are public. Product create, update, and delete require an
   authenticated admin.
 - `GET /api/categories`
