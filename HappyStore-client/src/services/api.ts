@@ -2,6 +2,8 @@ const API_BASE_URL =
   import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '') ||
   'http://localhost:4000/api';
 
+export const TOKEN_KEY = 'happystore_auth_token_v1';
+
 type ApiErrorPayload = {
   message?: unknown;
   errors?: unknown;
@@ -30,6 +32,10 @@ export async function apiRequest<T>(
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
+  }
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   let response: Response;

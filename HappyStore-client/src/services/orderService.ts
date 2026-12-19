@@ -11,3 +11,14 @@ export function createOrder(input: OrderInput): Promise<Order> {
 export function fetchOrderById(id: number, signal?: AbortSignal): Promise<Order> {
   return apiRequest<Order>(`/orders/${id}`, { signal });
 }
+
+export type OrderSummary = {
+  id: number;
+  total: number;
+  status: string;
+  createdAt: string;
+};
+
+export function getMyOrders(): Promise<OrderSummary[]> {
+  return apiRequest<OrderSummary[]>('/orders/my');
+}
