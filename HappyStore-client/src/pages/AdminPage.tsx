@@ -1,9 +1,16 @@
 // #region Imports & Types
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../components/Layout';
 import { getDiscountPercent, type ProductItem } from '../components/ProductCard';
-import type { UserRole } from './AuthPage';
+import {
+  createProduct,
+  deleteProduct,
+  updateProduct,
+  type ProductInput,
+} from '../services/productService';
+import { getMyOrders, type OrderSummary } from '../services/orderService';
+import { getErrorMessage } from '../services/api';
 import './AdminPage.css';
 
 type AdminSectionKey =
@@ -15,27 +22,7 @@ type AdminSectionKey =
   | 'reviews'
   | 'messages';
 
-type OrderStatus = 'pending' | 'shipping' | 'completed' | 'cancelled';
-
-interface OrderLineItem {
-  code: string;
-  name: string;
-  price: number;
-  quantity: number;
-}
-
-interface ManagedOrder {
-  id: string;
-  createdAt: string;
-  customerName: string;
-  customerPhone: string;
-  customerAddress: string;
-  items: OrderLineItem[];
-  subtotal: number;
-  shippingFee: number;
-  grandTotal: number;
-  status: OrderStatus;
-}
+type OrderStatus = OrderSummary['status'];
 
 interface AdminMenuEntry {
   key: AdminSectionKey;
@@ -55,21 +42,13 @@ interface ProductFormState {
   categoryCode: string;
   brand: string;
   ageGroup: string;
+  minAge: string;
+  maxAge: string;
   isNew: boolean;
   isHot: boolean;
   promoTag: string;
   imageUrl: string;
-}
-
-interface ManagedAccount {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  address?: string;
-  password: string;
-  role: UserRole;
-  locked?: boolean;
+  description: string;
 }
 
 interface NewsArticle {
@@ -120,14 +99,14 @@ const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
   {
     key: 'orders',
     icon: '🧾',
-    label: 'Quản lý đơn hàng',
-    description: 'Xác nhận, giao hàng & theo dõi doanh thu',
+    label: 'Đơn hàng',
+    description: 'Xem các đơn hàng gắn với tài khoản quản trị',
   },
   {
     key: 'customers',
     icon: '👤',
     label: 'Tài khoản khách hàng',
-    description: 'Quản lý thành viên, phân quyền & khóa',
+    description: 'Thông tin quản lý vai trò được bảo vệ ở máy chủ',
   },
   {
     key: 'news',
@@ -149,10 +128,8 @@ const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
   },
 ];
 
-const USERS_STORAGE_KEY = 'happystore_users_v1';
 const NEWS_STORAGE_KEY = 'happystore_news_v1';
 const CHAT_STORAGE_KEY = 'happystore_support_chat_v1';
-const ORDERS_STORAGE_KEY = 'happystore_orders_v1';
 
 const EMPTY_PRODUCT_FORM: ProductFormState = {
   id: null,
@@ -165,10 +142,13 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   categoryCode: 'MH',
   brand: 'HappyStore',
   ageGroup: '3-6',
+  minAge: '',
+  maxAge: '',
   isNew: true,
   isHot: false,
   promoTag: '',
   imageUrl: '',
+  description: '',
 };
 
 const SEED_NEWS: NewsArticle[] = [
@@ -196,73 +176,29 @@ const SEED_NEWS: NewsArticle[] = [
   },
 ];
 
-const SEED_ORDERS: ManagedOrder[] = [
-  {
-    id: 'DH102401',
-    createdAt: '14/12/2026 09:20',
-    customerName: 'Nguyễn Minh Anh',
-    customerPhone: '0909 123 456',
-    customerAddress: '12 Nguyễn Huệ, Bến Nghé, Quận 1, TP.HCM',
-    items: [
-      {
-        code: 'LG001',
-        name: 'Bộ Xếp Hình Thành Phố Sáng Tạo',
-        price: 320000,
-        quantity: 1,
-      },
-    ],
-    subtotal: 320000,
-    shippingFee: 30000,
-    grandTotal: 350000,
-    status: 'pending',
-  },
-];
-
 function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
 }
 
-function readOrders(): ManagedOrder[] {
-  try {
-    const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(SEED_ORDERS));
-      return SEED_ORDERS;
-    }
-    const list = JSON.parse(raw) as ManagedOrder[];
-    return Array.isArray(list) ? list : SEED_ORDERS;
-  } catch {
-    return SEED_ORDERS;
-  }
-}
-
-function saveOrders(list: ManagedOrder[]) {
-  try {
-    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
-}
-
-function readAccounts(): ManagedAccount[] {
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    if (!raw) return [];
-    const list = JSON.parse(raw) as ManagedAccount[];
-    return Array.isArray(list)
-      ? list.map((u) => ({ ...u, role: u.role ?? 'customer' }))
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveAccounts(list: ManagedAccount[]) {
-  try {
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
+function toProductInput(product: ProductItem): ProductInput {
+  return {
+    code: product.code,
+    name: product.name,
+    categoryCode: product.categoryCode ?? 'MH',
+    price: product.price,
+    stock: product.stock,
+    brand: product.brand,
+    originalPrice: product.originalPrice,
+    discountPercent: product.discountPercent,
+    promoTag: product.promoTag,
+    description: product.description,
+    isNew: product.isNew,
+    isHot: product.isHot,
+    ageGroup: product.ageGroup,
+    minAge: product.minAge,
+    maxAge: product.maxAge,
+    images: product.images ?? [],
+  };
 }
 
 function readNews(): NewsArticle[] {
@@ -350,9 +286,11 @@ function saveSupportMessages(list: SupportChatMessage[]) {
 
 function renderOrderStatusBadge(status: OrderStatus) {
   switch (status) {
+    case 'confirmed':
+      return <span className="admin-pill admin-pill--info">Đã xác nhận</span>;
     case 'shipping':
       return <span className="admin-pill admin-pill--info">Đang giao</span>;
-    case 'completed':
+    case 'done':
       return <span className="admin-pill admin-pill--ok">Hoàn tất</span>;
     case 'cancelled':
       return <span className="admin-pill admin-pill--danger">Đã hủy</span>;
@@ -389,13 +327,13 @@ export default function AdminPage() {
   // #endregion
 
   // #region State 3: Đơn hàng
-  const [orders, setOrders] = useState<ManagedOrder[]>(readOrders);
-  const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all');
+  const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState('');
   // #endregion
 
   // #region State 4: Tài khoản khách hàng
-  const [accounts, setAccounts] = useState<ManagedAccount[]>(readAccounts);
-  const [accountSearch, setAccountSearch] = useState('');
+  const [savingProduct, setSavingProduct] = useState(false);
   // #endregion
 
   // #region State 5: Tin tức
@@ -422,20 +360,39 @@ export default function AdminPage() {
   const [adminReplyText, setAdminReplyText] = useState('');
   // #endregion
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    getMyOrders(controller.signal)
+      .then((result) => {
+        if (active) setOrders(result);
+      })
+      .catch((error: unknown) => {
+        if (active) setOrdersError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (active) setOrdersLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
   const countsByMenu = useMemo(() => {
     const customerMessagesCount = chatMessages.filter(
       (m) => m.sender === 'customer'
     ).length;
     const totalStock = products.reduce((sum, p) => sum + (p.stock || 0), 0);
     const revenueCompleted = orders
-      .filter((o) => o.status !== 'cancelled')
-      .reduce((sum, o) => sum + o.grandTotal, 0);
+      .filter((order) => order.status !== 'cancelled')
+      .reduce((sum, order) => sum + order.total, 0);
 
     return {
       products: products.length,
       inventory: totalStock,
       orders: orders.length,
-      customers: accounts.length,
+      customers: '—',
       news: newsList.length,
       reviews: reviews.length,
       messages: customerMessagesCount,
@@ -443,7 +400,7 @@ export default function AdminPage() {
       outOfStock: products.filter((p) => p.stock <= 0).length,
       revenueCompleted,
     };
-  }, [products, orders, accounts, newsList, reviews, chatMessages]);
+  }, [products, orders, newsList, reviews, chatMessages]);
 
   const currentMenuMeta = useMemo(
     () =>
@@ -484,16 +441,19 @@ export default function AdminPage() {
       categoryCode: item.categoryCode ?? 'MH',
       brand: item.brand ?? 'HappyStore',
       ageGroup: item.ageGroup ?? '3-6',
+      minAge: item.minAge == null ? '' : String(item.minAge),
+      maxAge: item.maxAge == null ? '' : String(item.maxAge),
       isNew: Boolean(item.isNew),
       isHot: Boolean(item.isHot),
       promoTag: item.promoTag ?? '',
       imageUrl: firstImg,
+      description: item.description ?? '',
     });
     setProductError('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSaveProduct = (e: FormEvent) => {
+  const handleSaveProduct = async (e: FormEvent) => {
     e.preventDefault();
     setProductError('');
 
@@ -522,8 +482,7 @@ export default function AdminPage() {
       ? Number(productForm.discountPercent)
       : undefined;
 
-    const payload: ProductItem = {
-      id: productForm.id ?? `sp_${Date.now()}`,
+    const payload: ProductInput = {
       code,
       name,
       price,
@@ -534,26 +493,41 @@ export default function AdminPage() {
           ? discountPercent
           : undefined,
       stock: Math.floor(stock),
-      categoryCode: productForm.categoryCode.trim().toUpperCase() || undefined,
+      categoryCode: productForm.categoryCode.trim().toUpperCase() || 'MH',
       brand: productForm.brand.trim() || undefined,
       ageGroup: (productForm.ageGroup as ProductItem['ageGroup']) || undefined,
+      minAge: productForm.minAge ? Number(productForm.minAge) : undefined,
+      maxAge: productForm.maxAge ? Number(productForm.maxAge) : undefined,
       isNew: productForm.isNew,
       isHot: productForm.isHot,
       promoTag: productForm.promoTag.trim() || undefined,
+      description: productForm.description.trim(),
       images: productForm.imageUrl.trim()
         ? [productForm.imageUrl.trim()]
-        : undefined,
+        : [],
     };
 
-    if (productForm.id !== null) {
-      handleUpdateProductItem(payload);
-      setBannerNotice(`Đã cập nhật sản phẩm ${payload.code} - ${payload.name}.`);
-    } else {
-      handleAddProductItem(payload);
-      setBannerNotice(`Đã đăng bán sản phẩm mới ${payload.code} - ${payload.name}.`);
+    setSavingProduct(true);
+    try {
+      if (productForm.id !== null) {
+        const id = Number(productForm.id);
+        if (!Number.isSafeInteger(id) || id <= 0) {
+          throw new Error('Mã sản phẩm không hợp lệ.');
+        }
+        const updated = await updateProduct(id, payload);
+        handleUpdateProductItem(updated);
+        setBannerNotice(`Đã cập nhật sản phẩm ${updated.code} - ${updated.name}.`);
+      } else {
+        const created = await createProduct(payload);
+        handleAddProductItem(created);
+        setBannerNotice(`Đã đăng bán sản phẩm mới ${created.code} - ${created.name}.`);
+      }
+      setProductForm(EMPTY_PRODUCT_FORM);
+    } catch (error) {
+      setProductError(getErrorMessage(error));
+    } finally {
+      setSavingProduct(false);
     }
-
-    setProductForm(EMPTY_PRODUCT_FORM);
   };
   // #endregion
 
@@ -566,67 +540,36 @@ export default function AdminPage() {
     });
   }, [products, stockFilter]);
 
-  const handleAdjustStock = (item: ProductItem, nextStockRaw: number) => {
+  const handleAdjustStock = async (item: ProductItem, nextStockRaw: number) => {
     const safeStock = Math.max(0, Math.floor(nextStockRaw));
-    handleUpdateProductItem({ ...item, stock: safeStock });
-    setStockDrafts((prev) => ({ ...prev, [String(item.id)]: String(safeStock) }));
-    setBannerNotice(
-      `Đã cập nhật tồn kho ${item.code} thành ${safeStock} sản phẩm.`
-    );
-  };
-  // #endregion
-
-  // #region Handlers: Đơn hàng
-  const filteredOrders = useMemo(() => {
-    if (orderFilter === 'all') return orders;
-    return orders.filter((o) => o.status === orderFilter);
-  }, [orders, orderFilter]);
-
-  const handleUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
-    const next = orders.map((o) => (o.id === orderId ? { ...o, status } : o));
-    setOrders(next);
-    saveOrders(next);
-    setBannerNotice(`Đã cập nhật trạng thái đơn hàng #${orderId}.`);
-  };
-  // #endregion
-
-  // #region Handlers: Tài khoản khách hàng
-  const filteredAccounts = useMemo(() => {
-    const q = accountSearch.trim().toLowerCase();
-    if (!q) return accounts;
-    return accounts.filter(
-      (a) =>
-        a.fullName.toLowerCase().includes(q) ||
-        a.email.toLowerCase().includes(q) ||
-        a.phone.toLowerCase().includes(q)
-    );
-  }, [accounts, accountSearch]);
-
-  const toggleAccountRole = (acc: ManagedAccount) => {
-    if (acc.email === 'admin@happystore.vn') return;
-    const nextRole: UserRole = acc.role === 'admin' ? 'customer' : 'admin';
-    const next = accounts.map((a) =>
-      a.id === acc.id ? { ...a, role: nextRole } : a
-    );
-    setAccounts(next);
-    saveAccounts(next);
-    setBannerNotice(
-      `Đã đổi quyền tài khoản ${acc.email} thành ${
-        nextRole === 'admin' ? 'Quản trị viên' : 'Khách hàng'
-      }.`
-    );
+    const id = Number(item.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      setBannerNotice('Mã sản phẩm không hợp lệ.');
+      return;
+    }
+    try {
+      const updated = await updateProduct(id, toProductInput({ ...item, stock: safeStock }));
+      handleUpdateProductItem(updated);
+      setStockDrafts((prev) => ({ ...prev, [String(item.id)]: String(safeStock) }));
+      setBannerNotice(`Đã cập nhật tồn kho ${item.code} thành ${safeStock} sản phẩm.`);
+    } catch (error) {
+      setBannerNotice(getErrorMessage(error));
+    }
   };
 
-  const toggleAccountLock = (acc: ManagedAccount) => {
-    if (acc.email === 'admin@happystore.vn') return;
-    const next = accounts.map((a) =>
-      a.id === acc.id ? { ...a, locked: !a.locked } : a
-    );
-    setAccounts(next);
-    saveAccounts(next);
-    setBannerNotice(
-      `${!acc.locked ? 'Đã khóa' : 'Đã mở khóa'} tài khoản ${acc.email}.`
-    );
+  const handleRemoveProduct = async (item: ProductItem) => {
+    const id = Number(item.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      setProductError('Mã sản phẩm không hợp lệ.');
+      return;
+    }
+    try {
+      await deleteProduct(id);
+      handleDeleteProductItem(id);
+      setBannerNotice(`Đã xóa sản phẩm ${item.code}.`);
+    } catch (error) {
+      setProductError(getErrorMessage(error));
+    }
   };
   // #endregion
 
@@ -639,6 +582,22 @@ export default function AdminPage() {
     setNewsContent('');
     setNewsCover('');
     setNewsPublished(true);
+  };
+
+  const refreshAdminData = async () => {
+    setOrdersLoading(true);
+    setOrdersError('');
+    try {
+      setOrders(await getMyOrders());
+      handleResetAdminProducts();
+      setReviews(readAllReviews(products));
+      setChatMessages(readSupportMessages());
+      setBannerNotice('Đã tải dữ liệu mới nhất từ máy chủ.');
+    } catch (error) {
+      setOrdersError(getErrorMessage(error));
+    } finally {
+      setOrdersLoading(false);
+    }
   };
 
   const handleSaveNews = (e: FormEvent) => {
@@ -793,13 +752,7 @@ export default function AdminPage() {
           <button
             type="button"
             className="admin-mini-btn"
-            onClick={() => {
-              setOrders(readOrders());
-              setAccounts(readAccounts());
-              setReviews(readAllReviews(products));
-              setChatMessages(readSupportMessages());
-              setBannerNotice('Đã đồng bộ dữ liệu mới nhất từ cửa hàng.');
-            }}
+            onClick={() => void refreshAdminData()}
           >
             ↻ Làm mới dữ liệu
           </button>
@@ -841,10 +794,6 @@ export default function AdminPage() {
           <div className="admin-kpi-card__label">
             Giá trị đơn ({countsByMenu.orders} đơn)
           </div>
-        </div>
-        <div className="admin-kpi-card">
-          <div className="admin-kpi-card__num">{countsByMenu.customers}</div>
-          <div className="admin-kpi-card__label">Tài khoản thành viên</div>
         </div>
         <div className="admin-kpi-card">
           <div className="admin-kpi-card__num">{countsByMenu.messages}</div>
@@ -905,11 +854,11 @@ export default function AdminPage() {
                     onClick={() => {
                       handleResetAdminProducts();
                       setBannerNotice(
-                        'Đã khôi phục danh sách sản phẩm mặc định.'
+                        '                        Đã tải lại danh sách sản phẩm từ máy chủ.'
                       );
                     }}
                   >
-                    Khôi phục mẫu mặc định
+                    Tải lại danh sách
                   </button>
                 </div>
 
@@ -1054,6 +1003,87 @@ export default function AdminPage() {
                   </div>
 
                   <div className="auth-field">
+                    <label className="auth-field__label" htmlFor="adm-p-original">
+                      Giá gốc (VNĐ)
+                    </label>
+                    <input
+                      id="adm-p-original"
+                      type="number"
+                      min={0}
+                      className="auth-field__input"
+                      value={productForm.originalPrice}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          originalPrice: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="auth-field">
+                    <label className="auth-field__label" htmlFor="adm-p-age">
+                      Độ tuổi phù hợp
+                    </label>
+                    <select
+                      id="adm-p-age"
+                      className="auth-field__input"
+                      value={productForm.ageGroup}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          ageGroup: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="1-3">1-3 tuổi</option>
+                      <option value="3-6">3-6 tuổi</option>
+                      <option value="6-12">6-12 tuổi</option>
+                      <option value="12+">12 tuổi trở lên</option>
+                    </select>
+                  </div>
+
+                  <div className="auth-field">
+                    <label className="auth-field__label" htmlFor="adm-p-min-age">
+                      Tuổi tối thiểu
+                    </label>
+                    <input
+                      id="adm-p-min-age"
+                      type="number"
+                      min={0}
+                      max={255}
+                      className="auth-field__input"
+                      value={productForm.minAge}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          minAge: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="auth-field">
+                    <label className="auth-field__label" htmlFor="adm-p-max-age">
+                      Tuổi tối đa
+                    </label>
+                    <input
+                      id="adm-p-max-age"
+                      type="number"
+                      min={0}
+                      max={255}
+                      className="auth-field__input"
+                      value={productForm.maxAge}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          maxAge: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="auth-field">
                     <label className="auth-field__label" htmlFor="adm-p-img">
                       Link hình ảnh sản phẩm
                     </label>
@@ -1067,6 +1097,24 @@ export default function AdminPage() {
                         setProductForm((prev) => ({
                           ...prev,
                           imageUrl: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="auth-field admin-form-full">
+                    <label className="auth-field__label" htmlFor="adm-p-description">
+                      Mô tả sản phẩm
+                    </label>
+                    <textarea
+                      id="adm-p-description"
+                      rows={4}
+                      className="auth-field__input"
+                      value={productForm.description}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          description: e.target.value,
                         }))
                       }
                     />
@@ -1118,10 +1166,13 @@ export default function AdminPage() {
                       type="submit"
                       className="auth-submit"
                       style={{ width: 'auto' }}
+                      disabled={savingProduct}
                     >
-                      {productForm.id !== null
-                        ? 'Lưu Cập Nhật Sản Phẩm'
-                        : '+ Đăng Bán Sản Phẩm'}
+                      {savingProduct
+                        ? 'Đang lưu...'
+                        : productForm.id !== null
+                          ? 'Lưu Cập Nhật Sản Phẩm'
+                          : '+ Đăng Bán Sản Phẩm'}
                     </button>
                     {productForm.id !== null && (
                       <button
@@ -1207,12 +1258,7 @@ export default function AdminPage() {
                                 <button
                                   type="button"
                                   className="admin-mini-btn admin-mini-btn--danger"
-                                  onClick={() => {
-                                    handleDeleteProductItem(item.id);
-                                    setBannerNotice(
-                                      `Đã xóa sản phẩm ${item.code}.`
-                                    );
-                                  }}
+                                  onClick={() => void handleRemoveProduct(item)}
                                 >
                                   Xóa
                                 </button>
@@ -1371,118 +1417,45 @@ export default function AdminPage() {
             <section className="admin-panel">
               <div className="admin-panel__head">
                 <h2 className="admin-panel__title">
-                  Danh Sách Đơn Hàng ({filteredOrders.length})
+                  Đơn hàng của tài khoản này ({orders.length})
                 </h2>
-                <div className="admin-row-actions">
-                  {(
-                    [
-                      ['all', 'Tất cả'],
-                      ['pending', 'Chờ xác nhận'],
-                      ['shipping', 'Đang giao'],
-                      ['completed', 'Hoàn tất'],
-                      ['cancelled', 'Đã hủy'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`admin-mini-btn ${
-                        orderFilter === key ? 'admin-mini-btn--dark' : ''
-                      }`}
-                      onClick={() => setOrderFilter(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Mã đơn</th>
-                      <th>Khách nhận</th>
-                      <th>Sản phẩm</th>
-                      <th>Tổng tiền</th>
-                      <th>Trạng thái</th>
-                      <th>Cập nhật</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredOrders.map((ord) => (
-                      <tr key={ord.id}>
-                        <td>
-                          <div style={{ fontWeight: 900 }}>#{ord.id}</div>
-                          <div style={{ fontSize: 12, color: '#64748b' }}>
-                            {ord.createdAt}
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ fontWeight: 800 }}>
-                            {ord.customerName}
-                          </div>
-                          <div style={{ fontSize: 12 }}>
-                            {ord.customerPhone}
-                          </div>
-                          <div style={{ fontSize: 12, color: '#475569' }}>
-                            {ord.customerAddress}
-                          </div>
-                        </td>
-                        <td>
-                          {ord.items.map((line, idx) => (
-                            <div key={`${ord.id}_${idx}`} style={{ fontSize: 13 }}>
-                              <strong>{line.quantity}x</strong> {line.name}
-                            </div>
-                          ))}
-                        </td>
-                        <td style={{ fontWeight: 900 }}>
-                          {formatVnd(ord.grandTotal)}
-                        </td>
-                        <td>{renderOrderStatusBadge(ord.status)}</td>
-                        <td>
-                          <div className="admin-row-actions">
-                            {ord.status === 'pending' && (
-                              <button
-                                type="button"
-                                className="admin-mini-btn admin-mini-btn--dark"
-                                onClick={() =>
-                                  handleUpdateOrderStatus(ord.id, 'shipping')
-                                }
-                              >
-                                Giao hàng
-                              </button>
-                            )}
-                            {ord.status !== 'completed' &&
-                              ord.status !== 'cancelled' && (
-                                <button
-                                  type="button"
-                                  className="admin-mini-btn"
-                                  onClick={() =>
-                                    handleUpdateOrderStatus(ord.id, 'completed')
-                                  }
-                                >
-                                  Hoàn tất
-                                </button>
-                              )}
-                            {ord.status !== 'cancelled' && (
-                              <button
-                                type="button"
-                                className="admin-mini-btn admin-mini-btn--danger"
-                                onClick={() =>
-                                  handleUpdateOrderStatus(ord.id, 'cancelled')
-                                }
-                              >
-                                Hủy
-                              </button>
-                            )}
-                          </div>
-                        </td>
+              {ordersLoading && <p role="status">Đang tải đơn hàng...</p>}
+              {!ordersLoading && ordersError && (
+                <p className="auth-error" role="alert">{ordersError}</p>
+              )}
+              {!ordersLoading && !ordersError && orders.length === 0 && (
+                <p>Tài khoản này chưa có đơn hàng.</p>
+              )}
+              {!ordersLoading && !ordersError && orders.length > 0 && (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Mã đơn</th>
+                        <th>Ngày đặt</th>
+                        <th>Tổng tiền</th>
+                        <th>Trạng thái</th>
+                        <th>Chi tiết</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {orders.map((order) => (
+                        <tr key={order.id}>
+                          <td style={{ fontWeight: 900 }}>#{order.id}</td>
+                          <td>{order.createdAt}</td>
+                          <td style={{ fontWeight: 900 }}>{formatVnd(order.total)}</td>
+                          <td>{renderOrderStatusBadge(order.status)}</td>
+                          <td>
+                            <Link to={`/orders/${order.id}`}>Xem đơn hàng</Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
           )}
 
@@ -1491,96 +1464,13 @@ export default function AdminPage() {
           {/* =============================================================== */}
           {activeMenu === 'customers' && (
             <section className="admin-panel">
-              <div className="admin-panel__head">
-                <h2 className="admin-panel__title">
-                  Danh Sách Tài Khoản Khách Hàng ({filteredAccounts.length})
-                </h2>
-                <input
-                  type="text"
-                  className="auth-field__input"
-                  style={{ maxWidth: 280 }}
-                  placeholder="Tìm tên, email, SĐT..."
-                  value={accountSearch}
-                  onChange={(e) => setAccountSearch(e.target.value)}
-                />
-              </div>
-
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Họ và tên</th>
-                      <th>Email</th>
-                      <th>Số điện thoại</th>
-                      <th>Địa chỉ</th>
-                      <th>Vai trò</th>
-                      <th>Trạng thái</th>
-                      <th>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredAccounts.map((acc) => {
-                      const isRootAdmin = acc.email === 'admin@happystore.vn';
-                      return (
-                        <tr key={acc.id}>
-                          <td style={{ fontWeight: 800 }}>{acc.fullName}</td>
-                          <td>{acc.email}</td>
-                          <td>{acc.phone}</td>
-                          <td>{acc.address || 'Chưa cập nhật'}</td>
-                          <td>
-                            <span
-                              className={`admin-pill ${
-                                acc.role === 'admin'
-                                  ? 'admin-pill--warn'
-                                  : 'admin-pill--info'
-                              }`}
-                            >
-                              {acc.role === 'admin' ? 'Admin' : 'Khách hàng'}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`admin-pill ${
-                                acc.locked
-                                  ? 'admin-pill--danger'
-                                  : 'admin-pill--ok'
-                              }`}
-                            >
-                              {acc.locked ? 'Đang khóa' : 'Hoạt động'}
-                            </span>
-                          </td>
-                          <td>
-                            {isRootAdmin ? (
-                              <span style={{ fontSize: 12, color: '#64748b' }}>
-                                Tài khoản gốc
-                              </span>
-                            ) : (
-                              <div className="admin-row-actions">
-                                <button
-                                  type="button"
-                                  className="admin-mini-btn"
-                                  onClick={() => toggleAccountRole(acc)}
-                                >
-                                  {acc.role === 'admin'
-                                    ? 'Hạ quyền khách'
-                                    : 'Cấp quyền Admin'}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="admin-mini-btn admin-mini-btn--danger"
-                                  onClick={() => toggleAccountLock(acc)}
-                                >
-                                  {acc.locked ? 'Mở khóa' : 'Khóa'}
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <h2 className="admin-panel__title">Quản lý tài khoản</h2>
+              <p>
+                Danh sách tài khoản, thay đổi vai trò và khóa tài khoản hiện
+                chưa được cung cấp qua API. Quyền quản trị được cấp an toàn ở
+                phía máy chủ bằng lệnh tạo quản trị viên; không thể thay đổi
+                vai trò từ trình duyệt.
+              </p>
             </section>
           )}
 
