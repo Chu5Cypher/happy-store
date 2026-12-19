@@ -3,6 +3,10 @@ import pool from './config/db.js';
 
 const port = Number(process.env.PORT || 4000);
 
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  throw new Error('Thiếu JWT_SECRET trong .env (cần ít nhất 32 ký tự)');
+}
+
 let databaseReady = true;
 
 try {
