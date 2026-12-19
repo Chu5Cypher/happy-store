@@ -1,16 +1,6 @@
-import { useState, type MouseEvent } from 'react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { BannerSlide } from '../services/bannerService';
-
-interface BannerProps {
-  slides: BannerSlide[];
-  onPrimaryAction?: (slide: BannerSlide) => void;
-  onSecondaryAction?: (slide: BannerSlide) => void;
-  canAddToCart?: (slide: BannerSlide) => boolean;
-  onAddToCart?: (
-    slide: BannerSlide,
-    event: MouseEvent<HTMLButtonElement>
-  ) => void;
-}
 
 function resolvePublicImageUrl(imageUrl: string) {
   if (/^https:\/\//i.test(imageUrl)) return imageUrl;
@@ -49,20 +39,18 @@ function BannerImage({ slide }: { slide: BannerSlide }) {
   return (
     <img
       src={imageUrl}
-      alt={slide.title}
+      alt=""
       className="hero-banner__image"
       onError={handleImageError}
     />
   );
 }
 
-export function Banner({
-  slides,
-  onPrimaryAction,
-  onSecondaryAction,
-  canAddToCart,
-  onAddToCart,
-}: BannerProps) {
+interface BannerProps {
+  slides: BannerSlide[];
+}
+
+export function Banner({ slides }: BannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
 
   if (slides.length === 0) return null;
@@ -86,7 +74,19 @@ export function Banner({
   return (
     <section className="hero-banner" aria-label="Banner nổi bật">
       <div className="hero-banner__stage">
-        <BannerImage key={currentSlide.id} slide={currentSlide} />
+        {currentSlide.targetProductId !== null ? (
+          <Link
+            to={`/products/${currentSlide.targetProductId}`}
+            aria-label={`Xem sản phẩm ${currentSlide.targetProductName ?? currentSlide.title}`}
+            className="hero-banner__image-link"
+          >
+            <BannerImage key={currentSlide.id} slide={currentSlide} />
+          </Link>
+        ) : (
+          <div className="hero-banner__image-link hero-banner__image-link--static">
+            <BannerImage key={currentSlide.id} slide={currentSlide} />
+          </div>
+        )}
         <div className="hero-banner__content">
           <div className="hero-banner__top-bar">
             <span className="hero-banner__badge">{currentSlide.badge}</span>
@@ -99,36 +99,6 @@ export function Banner({
 
           <h1 className="hero-banner__title">{currentSlide.title}</h1>
           <p className="hero-banner__subtitle">{currentSlide.subtitle}</p>
-
-          <div className="hero-banner__actions">
-            <button
-              type="button"
-              onClick={() => onPrimaryAction?.(currentSlide)}
-              disabled={currentSlide.targetProductId === null}
-              className="hero-banner__btn hero-banner__btn--primary"
-            >
-              {currentSlide.ctaLabel}
-            </button>
-
-            {currentSlide.secondaryCtaLabel && (
-              <button
-                type="button"
-                onClick={() => onSecondaryAction?.(currentSlide)}
-                className="hero-banner__btn hero-banner__btn--secondary"
-              >
-                {currentSlide.secondaryCtaLabel}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={(event) => onAddToCart?.(currentSlide, event)}
-              disabled={!canAddToCart?.(currentSlide)}
-              className="hero-banner__btn hero-banner__btn--secondary"
-            >
-              Thêm vào giỏ hàng
-            </button>
-          </div>
         </div>
       </div>
 

@@ -56,9 +56,6 @@ export default function HomePage() {
     navigate('/products');
   };
 
-  const getBannerProduct = (slide: BannerSlide) =>
-    products.find((product) => Number(product.id) === slide.targetProductId);
-
   return (
     <>
       {(homeContentError || brandError) && (
@@ -78,20 +75,7 @@ export default function HomePage() {
           </button>
         </div>
       )}
-      <Banner
-        slides={banners}
-        onPrimaryAction={(slide) => {
-          if (slide.targetProductId !== null) {
-            navigate(`/products/${slide.targetProductId}`);
-          }
-        }}
-        onSecondaryAction={() => navigate('/new')}
-        canAddToCart={(slide) => (getBannerProduct(slide)?.stock ?? 0) > 0}
-        onAddToCart={(slide, event) => {
-          const product = getBannerProduct(slide);
-          if (product) handleAddToCart(product, event);
-        }}
-      />
+      <Banner slides={banners} />
 
       {productError ? (
         <div role="alert">
