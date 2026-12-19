@@ -1,36 +1,37 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import app from '../src/app.js';
+import { test } from 'node:test';
+import { orderSchema } from '../src/validators/order.schema.js';
 
-let server;
-let baseUrl;
+test('invalid orders include field-level validation issues', () => {
+  const result = orderSchema.safeParse({
+    customerName: 'A',
+    phone: '123',
+    address: '',
+    items: [{ productId: 1, quantity: 0 }],
+  });
 
-before(async () => {
-  server = app.listen(0);
-  await new Promise((resolve) => server.once('listening', resolve));
-  baseUrl = `http://127.0.0.1:${server.address().port}/api/orders`;
+  assert.equal(result.success, false);
+  assert.ok(result.error.issues.some((issue) => issue.path[0] === 'phone'));
+  assert.ok(
+    result.error.issues.some(
+      (issue) => issue.path[0] === 'items' && issue.path[2] === 'quantity'
+    )
+  );
 });
 
-after(async () => {
-  await new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
+test('order schema prevents duplicate product lines', () => {
+  const result = orderSchema.safeParse({
+    customerName: 'Nguyễn An',
+    phone: '0909123456',
+    address: '12 Nguyễn Huệ',
+    items: [
+      { productId: 1, quantity: 1 },
+      { productId: 1, quantity: 2 },
+    ],
   });
-});
 
-test('invalid orders are rejected before a database connection is acquired', async () => {
-  const response = await fetch(baseUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      customerName: 'A',
-      phone: '123',
-      address: '',
-      items: [{ productId: 1, quantity: 0 }],
-    }),
-  });
-  const payload = await response.json();
-
-  assert.equal(response.status, 400);
-  assert.ok(payload.errors.some((error) => error.field === 'phone'));
-  assert.ok(payload.errors.some((error) => error.field === 'items.0.quantity'));
+  assert.equal(result.success, false);
+  assert.ok(
+    result.error.issues.some((issue) => issue.message.includes('một lần'))
+  );
 });

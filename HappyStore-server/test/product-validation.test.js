@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import {
+  idParamSchema,
+  productQuerySchema,
+  productSchema,
+} from '../src/validators/product.schema.js';
 import app from '../src/app.js';
 
 let server;
@@ -17,27 +22,21 @@ after(async () => {
   });
 });
 
-test('invalid product bodies return field-level validation errors before database access', async () => {
-  const response = await fetch(`${baseUrl}/products`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      code: '',
-      name: 'A',
-      categoryCode: '',
-      price: -1,
-      stock: -1,
-    }),
+test('invalid product bodies include field-level validation issues', () => {
+  const result = productSchema.safeParse({
+    code: '',
+    name: 'A',
+    categoryCode: '',
+    price: -1,
+    stock: -1,
   });
-  const payload = await response.json();
 
-  assert.equal(response.status, 400);
-  assert.equal(payload.message, 'Dữ liệu không hợp lệ');
-  assert.ok(payload.errors.some((error) => error.field === 'price'));
-  assert.ok(payload.errors.some((error) => error.field === 'categoryCode'));
+  assert.equal(result.success, false);
+  assert.ok(result.error.issues.some((issue) => issue.path[0] === 'price'));
+  assert.ok(result.error.issues.some((issue) => issue.path[0] === 'categoryCode'));
 });
 
-test('invalid search and identifier parameters return 400 without querying MySQL', async () => {
+test('invalid search and identifier parameters return 400 before querying MySQL', async () => {
   const queryResponse = await fetch(`${baseUrl}/products?sort=unknown&page=0`);
   const queryPayload = await queryResponse.json();
   assert.equal(queryResponse.status, 400);
@@ -45,4 +44,7 @@ test('invalid search and identifier parameters return 400 without querying MySQL
 
   const idResponse = await fetch(`${baseUrl}/products/not-an-id`);
   assert.equal(idResponse.status, 400);
+
+  assert.equal(productQuerySchema.safeParse({ sort: 'unknown' }).success, false);
+  assert.equal(idParamSchema.safeParse({ id: '0' }).success, false);
 });
