@@ -166,12 +166,41 @@ VALUES
 INSERT INTO banners
   (slug, badge, title, subtitle, image_url, cta_label, product_id,
    secondary_cta_label, highlight_note, sort_order, is_active)
-SELECT 'featured-racing-car', 'HÀNG MỚI • MÔ HÌNH SƯU TẦM',
-       'Khám Phá Thế Giới Xe Đua Sưu Tầm',
-       'Mô hình chi tiết sắc nét, lựa chọn nổi bật cho bé và góc trưng bày của bạn.',
-       '/images/hotwheels-FerrariSF90.jpg', 'Xem sản phẩm', p.id,
-       'Khám phá thêm', 'Mẫu xe sưu tầm đang được yêu thích', 1, TRUE
-FROM products p WHERE p.code = 'MHSP001'
+SELECT banner_data.slug, banner_data.badge, banner_data.title,
+       banner_data.subtitle, banner_data.image_url, banner_data.cta_label,
+       p.id, banner_data.secondary_cta_label, banner_data.highlight_note,
+       banner_data.sort_order, TRUE
+FROM (
+  SELECT 'featured-racing-car' AS slug, 'HOT WHEELS • XE ĐUA' AS badge,
+         'Chinh Phục Đường Đua Cùng BMW M4 GT3' AS title,
+         'Mô hình xe đua Hot Wheels chi tiết sắc nét dành cho người yêu tốc độ.' AS subtitle,
+         '/images/banner/banner-hotwheel-BNW.png' AS image_url,
+         'Xem sản phẩm' AS cta_label, 'Khám phá thêm' AS secondary_cta_label,
+         'Hot Wheels BMW M4 GT3' AS highlight_note, 1 AS sort_order,
+         'MHSP001' AS product_code
+  UNION ALL
+  SELECT 'featured-playdoh-icecream', 'PLAY-DOH • SÁNG TẠO',
+         'Tự Tay Làm Kem Đầy Sắc Màu',
+         'Bộ máy làm kem Play-Doh cho bé thỏa sức sáng tạo và vui chơi.',
+         '/images/banner/banner-playdoh-icream.png',
+         'Xem sản phẩm', 'Khám phá thêm',
+         'Máy làm kem Play-Doh', 2, 'PDSP001'
+  UNION ALL
+  SELECT 'featured-pokemon-chaos-rising', 'POKÉMON • SƯU TẦM',
+         'Khám Phá Bộ Thẻ Pokémon Chaos Rising',
+         'Bộ thẻ Pokémon chính hãng dành cho người chơi và nhà sưu tầm.',
+         '/images/banner/banner-pokemon-chaosrising.png',
+         'Xem sản phẩm', 'Khám phá thêm',
+         'Pokémon Chaos Rising', 3, 'PKSP001'
+  UNION ALL
+  SELECT 'featured-rastar-ferrari', 'RASTAR • XE ĐIỀU KHIỂN',
+         'Trải Nghiệm Ferrari Điều Khiển Từ Xa',
+         'Khám phá mẫu Ferrari Rastar nổi bật dành cho những giờ vui chơi tốc độ.',
+         '/images/banner/banner-ragstar-ferrari.png',
+         'Xem sản phẩm', 'Khám phá thêm',
+         'Ferrari Rastar', 4, 'MHSP003'
+) AS banner_data
+JOIN products p ON p.code = banner_data.product_code
 ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
   subtitle = VALUES(subtitle), image_url = VALUES(image_url),
   cta_label = VALUES(cta_label), product_id = VALUES(product_id),
@@ -179,34 +208,6 @@ ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
   highlight_note = VALUES(highlight_note), sort_order = VALUES(sort_order),
   is_active = VALUES(is_active);
 
-INSERT INTO banners
-  (slug, badge, title, subtitle, image_url, cta_label, product_id,
-   secondary_cta_label, highlight_note, sort_order, is_active)
-SELECT 'creative-building-set', 'LẮP GHÉP & TƯ DUY',
-       'Lắp Ghép Thế Giới Sáng Tạo Của Riêng Bé',
-       'Khám phá những bộ lắp ghép giúp rèn luyện tư duy không gian và khả năng sáng tạo.',
-       '/images/lego-tauvutru.jpg', 'Xem bộ lắp ghép', p.id,
-       'Xem sản phẩm mới', 'Bộ lắp ghép 480 chi tiết', 2, TRUE
-FROM products p WHERE p.code = 'LGSP001'
-ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
-  subtitle = VALUES(subtitle), image_url = VALUES(image_url),
-  cta_label = VALUES(cta_label), product_id = VALUES(product_id),
-  secondary_cta_label = VALUES(secondary_cta_label),
-  highlight_note = VALUES(highlight_note), sort_order = VALUES(sort_order),
-  is_active = VALUES(is_active);
-
-INSERT INTO banners
-  (slug, badge, title, subtitle, image_url, cta_label, product_id,
-   secondary_cta_label, highlight_note, sort_order, is_active)
-SELECT 'smart-play-cube', 'THỬ THÁCH TƯ DUY',
-       'Chơi Vui Mỗi Ngày Cùng Đồ Chơi Trí Tuệ',
-       'Những trò chơi thú vị giúp bé luyện sự tập trung, phản xạ và tư duy logic.',
-       '/images/gen356-rubix3x3-maglev.jpg', 'Khám phá sản phẩm', p.id,
-       'Xem thêm đồ chơi', 'Khám phá bộ sưu tập Rubik', 3, TRUE
-FROM products p WHERE p.code = 'TTSP003'
-ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
-  subtitle = VALUES(subtitle), image_url = VALUES(image_url),
-  cta_label = VALUES(cta_label), product_id = VALUES(product_id),
-  secondary_cta_label = VALUES(secondary_cta_label),
-  highlight_note = VALUES(highlight_note), sort_order = VALUES(sort_order),
-  is_active = VALUES(is_active);
+UPDATE banners
+SET is_active = FALSE
+WHERE slug IN ('creative-building-set', 'smart-play-cube');

@@ -1,16 +1,23 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import type { BannerSlide } from '../services/bannerService';
 
 interface BannerProps {
   slides: BannerSlide[];
   onPrimaryAction?: (slide: BannerSlide) => void;
   onSecondaryAction?: (slide: BannerSlide) => void;
+  canAddToCart?: (slide: BannerSlide) => boolean;
+  onAddToCart?: (
+    slide: BannerSlide,
+    event: MouseEvent<HTMLButtonElement>
+  ) => void;
 }
 
 export function Banner({
   slides,
   onPrimaryAction,
   onSecondaryAction,
+  canAddToCart,
+  onAddToCart,
 }: BannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -67,6 +74,15 @@ export function Banner({
                 {currentSlide.secondaryCtaLabel}
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={(event) => onAddToCart?.(currentSlide, event)}
+              disabled={!canAddToCart?.(currentSlide)}
+              className="hero-banner__btn hero-banner__btn--secondary"
+            >
+              Thêm vào giỏ hàng
+            </button>
           </div>
         </div>
 

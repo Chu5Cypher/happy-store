@@ -34,6 +34,10 @@ featured-brand logo paths, and seeds banners only for product codes already in
 the catalog. It does not drop or recreate the database. New installations can
 use the `banners` table in `database/schema.sql` and the banner rows in
 `database/seed.sql`.
+To switch an existing database to the four supplied homepage banner images,
+also apply `database/migrations/20261219_use_banner_folder_images.sql`. Copy the
+matching image files into `HappyStore-client/public/images/banner`; the client
+displays them from that static directory.
 
 ## API and checks
 
