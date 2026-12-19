@@ -82,7 +82,7 @@ test('banner creation checks the linked product and uses parameterized SQL', asy
     badge: 'NEW',
     title: 'Featured item',
     subtitle: 'A featured item.',
-    imageUrl: '/images/banner/feature.png',
+    imageUrl: '/images/banners/feature.png',
     ctaLabel: 'View product',
     targetProductId: 7,
     secondaryCtaLabel: null,

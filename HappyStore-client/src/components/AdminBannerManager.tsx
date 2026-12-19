@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ProductItem } from './ProductCard';
 import { getErrorMessage } from '../services/api';
+import { resolvePublicAssetUrl } from '../utils/publicAssetUrl';
 import {
   createBanner,
   deleteBanner,
@@ -46,10 +47,10 @@ const EMPTY_FORM: BannerFormState = {
 };
 
 const BANNER_IMAGE_SUGGESTIONS = [
-  '/images/banner/banner-hotwheel-BNW.png',
-  '/images/banner/banner-playdoh-icream.png',
-  '/images/banner/banner-pokemon-chaosrising.png',
-  '/images/banner/banner-ragstar-ferrari.png',
+  '/images/banners/hot-wheels-bmw-m4-gt3.png',
+  '/images/banners/play-doh-ice-cream.png',
+  '/images/banners/pokemon-chaos-rising.png',
+  '/images/banners/rastar-ferrari.png',
 ];
 
 function toBannerInput(form: BannerFormState): BannerInput {
@@ -310,7 +311,7 @@ export function AdminBannerManager({ products }: AdminBannerManagerProps) {
                 imageUrl: event.target.value,
               }))
             }
-            placeholder="/images/banner/ten-anh.png"
+            placeholder="/images/banners/ten-anh.png"
             required
             maxLength={500}
           />
@@ -497,7 +498,7 @@ export function AdminBannerManager({ products }: AdminBannerManagerProps) {
             <article className="admin-banner-item" key={banner.id}>
               <img
                 className="admin-banner-item__image"
-                src={banner.imageUrl}
+                src={resolvePublicAssetUrl(banner.imageUrl)}
                 alt=""
               />
               <div className="admin-banner-item__content">

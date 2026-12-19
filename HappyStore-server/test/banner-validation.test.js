@@ -7,7 +7,7 @@ const validBanner = {
   badge: 'HÀNG MỚI',
   title: 'Sản phẩm nổi bật',
   subtitle: 'Khám phá sản phẩm mới của HappyStore.',
-  imageUrl: '/images/banner/banner-hotwheel-BNW.png',
+  imageUrl: '/images/banners/hot-wheels-bmw-m4-gt3.png',
   ctaLabel: 'Xem sản phẩm',
   targetProductId: 7,
   secondaryCtaLabel: 'Khám phá thêm',

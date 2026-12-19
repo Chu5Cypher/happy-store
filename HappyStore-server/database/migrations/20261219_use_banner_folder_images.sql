@@ -34,7 +34,7 @@ FROM (
   SELECT 'featured-racing-car' AS slug, 'HOT WHEELS • XE ĐUA' AS badge,
          'Chinh Phục Đường Đua Cùng BMW M4 GT3' AS title,
          'Mô hình xe đua Hot Wheels chi tiết sắc nét dành cho người yêu tốc độ.' AS subtitle,
-         '/images/banner/banner-hotwheel-BNW.png' AS image_url,
+         '/images/banners/hot-wheels-bmw-m4-gt3.png' AS image_url,
          'Xem sản phẩm' AS cta_label, 'Khám phá thêm' AS secondary_cta_label,
          'Hot Wheels BMW M4 GT3' AS highlight_note, 1 AS sort_order,
          'MHSP001' AS product_code
@@ -42,21 +42,21 @@ FROM (
   SELECT 'featured-playdoh-icecream', 'PLAY-DOH • SÁNG TẠO',
          'Tự Tay Làm Kem Đầy Sắc Màu',
          'Bộ máy làm kem Play-Doh cho bé thỏa sức sáng tạo và vui chơi.',
-         '/images/banner/banner-playdoh-icream.png',
+         '/images/banners/play-doh-ice-cream.png',
          'Xem sản phẩm', 'Khám phá thêm',
          'Máy làm kem Play-Doh', 2, 'PDSP001'
   UNION ALL
   SELECT 'featured-pokemon-chaos-rising', 'POKÉMON • SƯU TẦM',
          'Khám Phá Bộ Thẻ Pokémon Chaos Rising',
          'Bộ thẻ Pokémon chính hãng dành cho người chơi và nhà sưu tầm.',
-         '/images/banner/banner-pokemon-chaosrising.png',
+         '/images/banners/pokemon-chaos-rising.png',
          'Xem sản phẩm', 'Khám phá thêm',
          'Pokémon Chaos Rising', 3, 'PKSP001'
   UNION ALL
   SELECT 'featured-rastar-ferrari', 'RASTAR • XE ĐIỀU KHIỂN',
          'Trải Nghiệm Ferrari Điều Khiển Từ Xa',
          'Khám phá mẫu Ferrari Rastar nổi bật dành cho những giờ vui chơi tốc độ.',
-         '/images/banner/banner-ragstar-ferrari.png',
+         '/images/banners/rastar-ferrari.png',
          'Xem sản phẩm', 'Khám phá thêm',
          'Ferrari Rastar', 4, 'MHSP003'
 ) AS banner_data

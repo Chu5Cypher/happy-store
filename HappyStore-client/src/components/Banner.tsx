@@ -1,17 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { BannerSlide } from '../services/bannerService';
-
-function resolvePublicImageUrl(imageUrl: string) {
-  if (/^https:\/\//i.test(imageUrl)) return imageUrl;
-  const baseUrl = import.meta.env.BASE_URL.replace(/\/+$/, '');
-  return `${baseUrl}/${imageUrl.replace(/^\/+/, '')}`;
-}
+import { resolvePublicAssetUrl } from '../utils/publicAssetUrl';
 
 function BannerImage({ slide }: { slide: BannerSlide }) {
-  const primaryImage = resolvePublicImageUrl(slide.imageUrl);
+  const primaryImage = resolvePublicAssetUrl(slide.imageUrl);
   const fallbackImage = slide.targetProductImageUrl
-    ? resolvePublicImageUrl(slide.targetProductImageUrl)
+    ? resolvePublicAssetUrl(slide.targetProductImageUrl)
     : null;
   const [imageUrl, setImageUrl] = useState(primaryImage);
   const [unavailable, setUnavailable] = useState(false);
