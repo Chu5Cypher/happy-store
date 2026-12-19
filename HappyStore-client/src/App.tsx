@@ -12,6 +12,8 @@ import { AuthPage } from './pages/AuthPage';
 import { AboutPage } from './pages/AboutPage';
 import AdminPage from './pages/AdminPage';
 import NotFoundPage from './pages/NotFoundPage';
+import CheckoutPage from './pages/CheckoutPage';
+import OrderConfirmationPage from './pages/OrderConfirmationPage';
 import './App.css';
 
 function App() {
@@ -25,6 +27,8 @@ function App() {
         <Route path="new" element={<NewArrivalsPage />} />
         <Route path="news" element={<NewsPage />} />
         <Route path="cart" element={<CartPage />} />
+        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="orders/:id" element={<OrderConfirmationPage />} />
         <Route path="auth" element={<AuthPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route

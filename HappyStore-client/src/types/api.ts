@@ -25,3 +25,30 @@ export interface ProductPage {
   page: number;
   totalPages: number;
 }
+
+export interface OrderInput {
+  customerName: string;
+  phone: string;
+  address: string;
+  note?: string;
+  items: Array<{ productId: number; quantity: number }>;
+}
+
+export interface Order {
+  id: number;
+  userId: number | null;
+  customerName: string;
+  phone: string;
+  address: string;
+  total: number;
+  shippingFee: number;
+  status: string;
+  createdAt: string;
+  items: Array<{
+    productId: number;
+    code: string;
+    name: string;
+    quantity: number;
+    unitPrice: number;
+  }>;
+}
