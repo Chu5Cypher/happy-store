@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import productRoutes from './routes/product.routes.js';
+import categoryRoutes from './routes/category.routes.js';
+import { errorHandler, notFound } from './middlewares/errorHandler.js';
 
 const app = express();
 
@@ -12,11 +14,8 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/products', productRoutes);
-
-app.use((req, res) => {
-  res.status(404).json({
-    message: `Không tìm thấy ${req.method} ${req.originalUrl}`,
-  });
-});
+app.use('/api/categories', categoryRoutes);
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;

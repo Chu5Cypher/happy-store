@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { HttpError } from '../utils/HttpError.js';
 
 const SELECT_PRODUCT = `
   SELECT p.id, p.code, p.name, b.name AS brand, c.code AS categoryCode,
@@ -59,7 +60,8 @@ async function findCategoryId(categoryCode, executor) {
     'SELECT id FROM categories WHERE code = ?',
     [categoryCode]
   );
-  return rows[0]?.id;
+  if (!rows[0]) throw new HttpError(400, 'Danh mục không tồn tại');
+  return rows[0].id;
 }
 
 async function findBrandId(name, executor) {
@@ -166,7 +168,6 @@ export async function findById(id) {
 
 export async function create(data) {
   const categoryId = await findCategoryId(data.categoryCode, pool);
-  if (!categoryId) return undefined;
   const brandId = await findBrandId(data.brand, pool);
   const [result] = await pool.query(
     `INSERT INTO products
@@ -182,7 +183,6 @@ export async function create(data) {
 export async function update(id, data) {
   if (!(await findById(id))) return undefined;
   const categoryId = await findCategoryId(data.categoryCode, pool);
-  if (!categoryId) return undefined;
   const brandId = await findBrandId(data.brand, pool);
   await pool.query(
     `UPDATE products
