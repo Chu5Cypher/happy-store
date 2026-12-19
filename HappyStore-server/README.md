@@ -45,6 +45,8 @@ displays them from that static directory.
 - `POST /api/auth/register`, `POST /api/auth/login`, and `GET /api/auth/me`
 - `GET /api/banners` returns active homepage banners, images, and linked product
   targets. `GET /api/brands` returns featured brands with configured logos.
+- Banner management uses admin-only `GET /api/banners/admin`,
+  `POST /api/banners`, `PUT /api/banners/:id`, and `DELETE /api/banners/:id`.
 - Product reads are public. Product create, update, and delete require an
   authenticated admin.
 - `GET /api/categories`
