@@ -21,6 +21,7 @@ export interface ProductItem {
   maxAge?: number;
   stock: number;
   images?: string[];
+  description?: string;
 }
 
 export interface BrandLogoItem {
