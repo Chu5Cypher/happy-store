@@ -178,6 +178,13 @@ body {
   transform: translate(-1px, -1px);
 }
 
+.site-header__auth-btn--orders,
+.site-header__auth-btn--orders:visited,
+.site-header__auth-btn--orders:hover,
+.site-header__auth-btn--orders:active {
+  color: #000000;
+}
+
 .site-header__auth-btn--register {
   background-color: #4f46e5;
   color: #ffffff;
