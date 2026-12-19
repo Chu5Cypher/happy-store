@@ -12,6 +12,50 @@ interface BannerProps {
   ) => void;
 }
 
+function resolvePublicImageUrl(imageUrl: string) {
+  if (/^https:\/\//i.test(imageUrl)) return imageUrl;
+  const baseUrl = import.meta.env.BASE_URL.replace(/\/+$/, '');
+  return `${baseUrl}/${imageUrl.replace(/^\/+/, '')}`;
+}
+
+function BannerImage({ slide }: { slide: BannerSlide }) {
+  const primaryImage = resolvePublicImageUrl(slide.imageUrl);
+  const fallbackImage = slide.targetProductImageUrl
+    ? resolvePublicImageUrl(slide.targetProductImageUrl)
+    : null;
+  const [imageUrl, setImageUrl] = useState(primaryImage);
+  const [unavailable, setUnavailable] = useState(false);
+
+  const handleImageError = () => {
+    if (fallbackImage && imageUrl !== fallbackImage) {
+      setImageUrl(fallbackImage);
+      return;
+    }
+    setUnavailable(true);
+  };
+
+  if (unavailable) {
+    return (
+      <div
+        className="hero-banner__image-fallback"
+        role="img"
+        aria-label={`Không tải được ảnh banner ${slide.title}`}
+      >
+        Không tải được ảnh banner
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={imageUrl}
+      alt={slide.title}
+      className="hero-banner__image"
+      onError={handleImageError}
+    />
+  );
+}
+
 export function Banner({
   slides,
   onPrimaryAction,
@@ -41,7 +85,8 @@ export function Banner({
 
   return (
     <section className="hero-banner" aria-label="Banner nổi bật">
-      <div className="hero-banner__body">
+      <div className="hero-banner__stage">
+        <BannerImage key={currentSlide.id} slide={currentSlide} />
         <div className="hero-banner__content">
           <div className="hero-banner__top-bar">
             <span className="hero-banner__badge">{currentSlide.badge}</span>
@@ -84,24 +129,6 @@ export function Banner({
               Thêm vào giỏ hàng
             </button>
           </div>
-        </div>
-
-        <div className="hero-banner__media">
-          <img
-            src={currentSlide.imageUrl}
-            alt={currentSlide.targetProductName ?? currentSlide.title}
-            className="hero-banner__image"
-          />
-          {currentSlide.highlightNote && (
-            <aside className="hero-banner__card" aria-label="Sản phẩm tiêu điểm">
-              <span className="hero-banner__card-label">
-                {currentSlide.targetProductCode ?? 'SẢN PHẨM NỔI BẬT'}
-              </span>
-              <div className="hero-banner__card-note">
-                {currentSlide.highlightNote}
-              </div>
-            </aside>
-          )}
         </div>
       </div>
 

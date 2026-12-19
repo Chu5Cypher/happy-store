@@ -10,6 +10,7 @@ export interface BannerSlide {
   targetProductId: number | null;
   targetProductCode: string | null;
   targetProductName: string | null;
+  targetProductImageUrl?: string | null;
   secondaryCtaLabel?: string | null;
   highlightNote?: string | null;
 }
