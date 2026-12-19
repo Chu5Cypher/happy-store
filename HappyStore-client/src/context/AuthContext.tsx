@@ -25,6 +25,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    localStorage.removeItem('happystore_users_v1');
+    localStorage.removeItem('happystore_current_user_v1');
+    localStorage.removeItem('happystore_orders_v1');
+
     if (!localStorage.getItem(TOKEN_KEY)) {
       return;
     }
