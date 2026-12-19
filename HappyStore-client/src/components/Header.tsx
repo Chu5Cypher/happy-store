@@ -153,7 +153,7 @@ export function Header({
               </div>
               <Link
                 to="/my-orders"
-                className="site-header__auth-btn"
+                className="site-header__auth-btn site-header__auth-btn--orders"
                 aria-current={location.pathname === '/my-orders' ? 'page' : undefined}
               >
                 Đơn hàng
