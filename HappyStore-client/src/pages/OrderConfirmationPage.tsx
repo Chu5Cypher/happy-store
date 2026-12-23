@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import type { Order } from '../types/api';
 import { fetchOrderById } from '../services/orderService';
 import { getErrorMessage } from '../services/api';
@@ -10,6 +10,10 @@ function formatVnd(amount: number): string {
 
 export default function OrderConfirmationPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const emailStatus = (
+    location.state as { emailStatus?: Order['emailStatus'] } | null
+  )?.emailStatus;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -56,6 +60,20 @@ export default function OrderConfirmationPage() {
       <p>Người nhận: {order.customerName}</p>
       <p>Địa chỉ: {order.address}</p>
       <p>Trạng thái: {order.status}</p>
+      {emailStatus === 'sent' && (
+        <p role="status">Hóa đơn đã được gửi đến email tài khoản của bạn.</p>
+      )}
+      {emailStatus === 'failed' && (
+        <p role="status">
+          Đơn hàng đã được ghi nhận, nhưng hiện chưa gửi được email hóa đơn.
+        </p>
+      )}
+      {emailStatus === 'not_configured' && (
+        <p role="status">Email hóa đơn chưa được cấu hình trên máy chủ.</p>
+      )}
+      {emailStatus === 'already_attempted' && (
+        <p role="status">Hệ thống đã tiếp nhận lần gửi hóa đơn trước đó.</p>
+      )}
       <div className="order-confirmation__items">
         {order.items.map((item) => (
           <p key={item.productId}>

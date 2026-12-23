@@ -51,6 +51,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return saveSession(await authService.login(email, password), setUser);
   }, []);
 
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    setError(null);
+    return saveSession(
+      await authService.loginWithGoogle(idToken),
+      setUser
+    );
+  }, []);
+
   const register = useCallback(
     async (
       fullName: string,
@@ -76,8 +84,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo(
-    () => ({ user, loading, error, login, register, logout, clearError }),
-    [user, loading, error, login, register, logout, clearError]
+    () => ({
+      user,
+      loading,
+      error,
+      login,
+      loginWithGoogle,
+      register,
+      logout,
+      clearError,
+    }),
+    [user, loading, error, login, loginWithGoogle, register, logout, clearError]
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

@@ -3,7 +3,11 @@ import { rateLimit } from 'express-rate-limit';
 import * as authController from '../controllers/auth.controller.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
-import { loginSchema, registerSchema } from '../validators/auth.schema.js';
+import {
+  googleLoginSchema,
+  loginSchema,
+  registerSchema,
+} from '../validators/auth.schema.js';
 
 const router = Router();
 const loginLimiter = rateLimit({
@@ -16,6 +20,12 @@ const loginLimiter = rateLimit({
 
 router.post('/register', validate(registerSchema), authController.register);
 router.post('/login', loginLimiter, validate(loginSchema), authController.login);
+router.post(
+  '/google',
+  loginLimiter,
+  validate(googleLoginSchema),
+  authController.google
+);
 router.get('/me', requireAuth, authController.me);
 
 export default router;

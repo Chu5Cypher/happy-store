@@ -49,6 +49,118 @@ test('new order owner always comes from the authenticated user', async () => {
   assert.equal(response.statusCode, 201);
 });
 
+test('order receipt is sent only after the order commit returns', async () => {
+  const events = [];
+  const controller = createOrderController({
+    orderModel: {
+      create: async () => {
+        events.push('committed');
+        return { id: 44 };
+      },
+    },
+    deliveryModel: {
+      claim: async (id) => {
+        assert.equal(id, 44);
+        events.push('claimed');
+        return true;
+      },
+      markSent: async () => events.push('sent'),
+      markFailed: async () => events.push('failed'),
+    },
+    receiptEmail: {
+      isConfigured: () => true,
+      send: async (_order, email) => {
+        assert.equal(email, 'customer@example.test');
+        events.push('email');
+      },
+    },
+    logger: { error: () => assert.fail('unexpected email error') },
+  });
+  const response = createResponse();
+
+  await controller.create(
+    {
+      user: { id: 12, role: 'customer', email: 'customer@example.test' },
+      valid: { body: { customerName: 'Customer' } },
+    },
+    response
+  );
+
+  assert.deepEqual(events, ['committed', 'claimed', 'email', 'sent']);
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.body.emailStatus, 'sent');
+});
+
+test('receipt email failure does not turn a committed order into an API failure', async () => {
+  const events = [];
+  const controller = createOrderController({
+    orderModel: { create: async () => ({ id: 45 }) },
+    deliveryModel: {
+      claim: async () => true,
+      markSent: async () => assert.fail('failed email cannot be marked sent'),
+      markFailed: async (id, code) => events.push([id, code]),
+    },
+    receiptEmail: {
+      isConfigured: () => true,
+      send: async () => {
+        throw Object.assign(new Error('SMTP password must not be logged'), {
+          code: 'ESMTP',
+        });
+      },
+    },
+    logger: {
+      error: (message, details) => events.push([message, details.orderId, details.code]),
+    },
+  });
+  const response = createResponse();
+
+  await controller.create(
+    {
+      user: { id: 12, role: 'customer', email: 'customer@example.test' },
+      valid: { body: { customerName: 'Customer' } },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.body.emailStatus, 'failed');
+  assert.deepEqual(events, [
+    [45, 'ESMTP'],
+    ['Order receipt email failed', 45, 'ESMTP'],
+  ]);
+});
+
+test('repeated order email claim skips a second send', async () => {
+  let sends = 0;
+  const controller = createOrderController({
+    orderModel: { create: async () => ({ id: 46 }) },
+    deliveryModel: {
+      claim: async () => false,
+      markSent: async () => assert.fail('existing claim must not be modified'),
+      markFailed: async () => assert.fail('existing claim must not be modified'),
+    },
+    receiptEmail: {
+      isConfigured: () => true,
+      send: async () => {
+        sends += 1;
+      },
+    },
+    logger: { error: () => assert.fail('unexpected email error') },
+  });
+
+  const response = createResponse();
+  await controller.create(
+    {
+      user: { id: 12, role: 'customer', email: 'customer@example.test' },
+      valid: { body: { customerName: 'Customer' } },
+    },
+    response
+  );
+
+  assert.equal(sends, 0);
+  assert.equal(response.body.emailStatus, 'already_attempted');
+});
+
 test('customers cannot learn whether another user order exists', async () => {
   const controller = createOrderController({
     orderModel: {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../components/Layout';
 import { useAuth } from '../hooks/useAuth';
@@ -25,6 +25,9 @@ export default function CheckoutPage() {
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const idempotencyKey = useRef<{ fingerprint: string; key: string } | null>(
+    null
+  );
 
   const subtotal = cartItems.reduce(
     (sum, entry) => sum + entry.product.price * entry.quantity,
@@ -68,7 +71,7 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      const order = await createOrder({
+      const orderInput = {
         customerName: form.customerName.trim(),
         phone: form.phone.trim(),
         address: form.address.trim(),
@@ -77,10 +80,22 @@ export default function CheckoutPage() {
           productId: Number(item.product.id),
           quantity: item.quantity,
         })),
+      };
+      const fingerprint = JSON.stringify(orderInput);
+      if (idempotencyKey.current?.fingerprint !== fingerprint) {
+        idempotencyKey.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      const order = await createOrder({
+        ...orderInput,
+        idempotencyKey: idempotencyKey.current.key,
       });
+      idempotencyKey.current = null;
       handleClearCart();
       void refreshProducts();
-      navigate(`/orders/${order.id}`, { replace: true });
+      navigate(`/orders/${order.id}`, {
+        replace: true,
+        state: { emailStatus: order.emailStatus },
+      });
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     } finally {

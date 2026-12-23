@@ -35,3 +35,24 @@ test('order schema prevents duplicate product lines', () => {
     result.error.issues.some((issue) => issue.message.includes('một lần'))
   );
 });
+
+test('order schema accepts UUID idempotency keys and rejects malformed keys', () => {
+  const input = {
+    customerName: 'Nguyễn An',
+    phone: '0909123456',
+    address: '12 Nguyễn Huệ',
+    items: [{ productId: 1, quantity: 1 }],
+  };
+
+  assert.equal(
+    orderSchema.safeParse({
+      ...input,
+      idempotencyKey: 'b6f1d781-cf18-41a1-9ae3-e7c8669898b2',
+    }).success,
+    true
+  );
+  assert.equal(
+    orderSchema.safeParse({ ...input, idempotencyKey: 'not-a-uuid' }).success,
+    false
+  );
+});

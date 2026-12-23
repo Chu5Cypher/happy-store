@@ -44,6 +44,40 @@ image URLs. The client serves these assets from
 
 - `GET /api/health`
 - `POST /api/auth/register`, `POST /api/auth/login`, and `GET /api/auth/me`
+- `POST /api/auth/google` verifies Google Identity Services ID tokens on the
+  server. Accounts already registered with a password are not linked
+  automatically; customers must continue using their existing sign-in method.
+
+## Google sign-in and order receipt email
+
+For an existing database, apply
+`database/migrations/20261223_add_google_auth_and_order_receipts.sql` once.
+It allows passwordless Google accounts and creates a unique delivery record
+per order. Do not run `database/schema.sql` against an existing database.
+Checkout uses a per-user UUID idempotency key, so retrying the same submitted
+order returns the existing order instead of decrementing stock or creating a
+second receipt.
+
+Create a Google OAuth client ID for a Web application in Google Cloud Console.
+Add the deployed storefront origin and local development origin to its
+authorized JavaScript origins. Set the same client ID as
+`VITE_GOOGLE_CLIENT_ID` in the client environment and `GOOGLE_CLIENT_ID` in
+the server environment. Rebuild the client after setting its variable. This
+Google Identity Services button uses authorized JavaScript origins; no OAuth
+client secret is needed in the browser. The server verifies ID token
+signature, issuer, expiration, audience, and verified-email claim. A new
+verified Google identity creates a customer account. If the email already
+belongs to a password account, sign in with that existing method; automatic
+account linking is deliberately disabled.
+
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
+`SMTP_PASSWORD`, and `SMTP_FROM` on the server to enable order receipts.
+`PUBLIC_APP_URL` must be a publicly reachable storefront URL in production so
+email clients can load product images. When SMTP settings are absent, order
+placement still succeeds and no email is sent. Each order gets at most one
+automatic send attempt; failed attempts are recorded and are not retried
+automatically, avoiding duplicate invoices. SMTP delivery should be tested
+with a sandbox account before production.
 - `GET /api/banners` returns active homepage banners, images, and linked product
   targets. `GET /api/brands` returns featured brands with configured logos.
 - Banner management uses admin-only `GET /api/banners/admin`,
