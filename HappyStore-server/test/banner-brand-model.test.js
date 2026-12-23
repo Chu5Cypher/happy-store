@@ -51,6 +51,29 @@ test('brands return only configured logos for the storefront cells', async () =>
   assert.equal(brands[0].logoUrl, '/images/Brand/gen356.png');
 });
 
+test('admin brand list returns every database brand without requiring a logo', async () => {
+  const database = {
+    async query(sql) {
+      assert.match(sql, /SELECT id, name FROM brands ORDER BY name/);
+      assert.doesNotMatch(sql, /LIMIT/);
+      assert.doesNotMatch(sql, /logo_url IS NOT NULL/);
+      return [[
+        { id: '1', name: 'Hasbro' },
+        { id: '2', name: 'Local Brand' },
+        { id: '3', name: 'LEGO' },
+      ]];
+    },
+  };
+
+  const brands = await Brand.findAllForAdmin(database);
+
+  assert.deepEqual(brands, [
+    { id: 1, name: 'Hasbro' },
+    { id: 2, name: 'Local Brand' },
+    { id: 3, name: 'LEGO' },
+  ]);
+});
+
 test('admin banner listing includes inactive banners and management fields', async () => {
   const database = {
     async query(sql) {

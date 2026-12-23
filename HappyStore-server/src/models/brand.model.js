@@ -10,3 +10,10 @@ export async function findAll(database = pool) {
   );
   return rows.map((row) => ({ ...row, id: Number(row.id) }));
 }
+
+export async function findAllForAdmin(database = pool) {
+  const [rows] = await database.query(
+    'SELECT id, name FROM brands ORDER BY name'
+  );
+  return rows.map((row) => ({ id: Number(row.id), name: row.name }));
+}

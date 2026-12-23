@@ -14,9 +14,12 @@ import { getDiscountPercent, type ProductItem } from '../components/ProductCard'
 import {
   createProduct,
   deleteProduct,
+  getCategories,
   updateProduct,
   type ProductInput,
 } from '../services/productService';
+import { getAdminBrands, type Brand } from '../services/brandService';
+import type { Category } from '../types/api';
 import {
   getAdminOrders,
   resendOrderReceipt,
@@ -158,7 +161,7 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   discountPercent: '',
   stock: '15',
   categoryCode: 'MH',
-  brand: 'HappyStore',
+  brand: '',
   ageGroup: '3-6',
   minAge: '',
   maxAge: '',
@@ -324,6 +327,11 @@ export default function AdminPage() {
     useState<ProductFormState>(EMPTY_PRODUCT_FORM);
   const [productSearch, setProductSearch] = useState('');
   const [productError, setProductError] = useState('');
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Array<Pick<Brand, 'id' | 'name'>>>([]);
+  const [catalogOptionsLoading, setCatalogOptionsLoading] = useState(true);
+  const [catalogOptionsError, setCatalogOptionsError] = useState('');
+  const [catalogOptionsReloadKey, setCatalogOptionsReloadKey] = useState(0);
   // #endregion
 
   // #region State 2: Kho hàng
@@ -396,6 +404,14 @@ export default function AdminPage() {
     []
   );
 
+  const retryCatalogOptions = () => {
+    setCategories([]);
+    setBrands([]);
+    setCatalogOptionsLoading(true);
+    setCatalogOptionsError('');
+    setCatalogOptionsReloadKey((key) => key + 1);
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -414,6 +430,39 @@ export default function AdminPage() {
       controller.abort();
     };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    Promise.allSettled([
+      getCategories(controller.signal),
+      getAdminBrands(controller.signal),
+    ])
+      .then(([categoryResult, brandResult]) => {
+        if (!active) return;
+        const errors: string[] = [];
+        if (categoryResult.status === 'fulfilled') {
+          setCategories(categoryResult.value);
+        } else {
+          errors.push(`danh mục: ${getErrorMessage(categoryResult.reason)}`);
+        }
+        if (brandResult.status === 'fulfilled') {
+          setBrands(brandResult.value);
+        } else {
+          errors.push(`thương hiệu: ${getErrorMessage(brandResult.reason)}`);
+        }
+        setCatalogOptionsError(errors.join('; '));
+      })
+      .finally(() => {
+        if (active) setCatalogOptionsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [catalogOptionsReloadKey]);
 
   useEffect(() => {
     if (activeMenu !== 'messages') return;
@@ -556,7 +605,7 @@ export default function AdminPage() {
       discountPercent: item.discountPercent ? String(item.discountPercent) : '',
       stock: String(item.stock),
       categoryCode: item.categoryCode ?? 'MH',
-      brand: item.brand ?? 'HappyStore',
+      brand: item.brand ?? '',
       ageGroup: item.ageGroup ?? '3-6',
       minAge: item.minAge == null ? '' : String(item.minAge),
       maxAge: item.maxAge == null ? '' : String(item.maxAge),
@@ -575,6 +624,32 @@ export default function AdminPage() {
   const handleSaveProduct = async (e: FormEvent) => {
     e.preventDefault();
     setProductError('');
+
+    if (catalogOptionsLoading) {
+      setProductError('Vui lòng đợi tải xong danh mục và thương hiệu.');
+      return;
+    }
+    if (categories.length === 0) {
+      setProductError('Không có danh mục trong cơ sở dữ liệu để lưu sản phẩm.');
+      return;
+    }
+    if (
+      !categories.some(
+        (category) =>
+          category.code.toUpperCase() ===
+          productForm.categoryCode.trim().toUpperCase()
+      )
+    ) {
+      setProductError('Vui lòng chọn danh mục đang có trong cơ sở dữ liệu.');
+      return;
+    }
+    if (
+      productForm.brand &&
+      !brands.some((brand) => brand.name === productForm.brand)
+    ) {
+      setProductError('Vui lòng chọn thương hiệu đang có trong cơ sở dữ liệu.');
+      return;
+    }
 
     const code = productForm.code.trim().toUpperCase();
     const name = productForm.name.trim();
@@ -1141,6 +1216,7 @@ export default function AdminPage() {
                       id="adm-p-cat"
                       className="auth-field__input"
                       value={productForm.categoryCode}
+                      disabled={catalogOptionsLoading || categories.length === 0}
                       onChange={(e) =>
                         setProductForm((prev) => ({
                           ...prev,
@@ -1148,10 +1224,17 @@ export default function AdminPage() {
                         }))
                       }
                     >
-                      <option value="MH">MH - Mô hình &amp; Xe</option>
-                      <option value="LG">LG - Lắp ghép &amp; Xếp hình</option>
-                      <option value="TT">TT - Đồ chơi trí tuệ</option>
-                      <option value="BB">BB - Đồ chơi cho bé</option>
+                      {catalogOptionsLoading && (
+                        <option value="">Đang tải danh mục...</option>
+                      )}
+                      {!catalogOptionsLoading && categories.length === 0 && (
+                        <option value="">Không có danh mục</option>
+                      )}
+                      {categories.map((category) => (
+                        <option key={category.id} value={category.code}>
+                          {category.code} - {category.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1159,18 +1242,31 @@ export default function AdminPage() {
                     <label className="auth-field__label" htmlFor="adm-p-brand">
                       Thương hiệu
                     </label>
-                    <input
+                    <select
                       id="adm-p-brand"
-                      type="text"
                       className="auth-field__input"
                       value={productForm.brand}
+                      disabled={catalogOptionsLoading}
                       onChange={(e) =>
                         setProductForm((prev) => ({
                           ...prev,
                           brand: e.target.value,
                         }))
                       }
-                    />
+                    >
+                      <option value="">Không chọn thương hiệu</option>
+                      {productForm.brand &&
+                        !brands.some((brand) => brand.name === productForm.brand) && (
+                          <option value={productForm.brand}>
+                            {productForm.brand} (đang gắn với sản phẩm)
+                          </option>
+                        )}
+                      {brands.map((brand) => (
+                        <option key={brand.id} value={brand.name}>
+                          {brand.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="auth-field">
@@ -1423,6 +1519,18 @@ export default function AdminPage() {
                   {productError && (
                     <div className="auth-error admin-form-full" role="alert">
                       {productError}
+                    </div>
+                  )}
+                  {catalogOptionsError && (
+                    <div className="auth-error admin-form-full" role="alert">
+                      Không tải được {catalogOptionsError}.{' '}
+                      <button
+                        type="button"
+                        className="admin-mini-btn"
+                        onClick={retryCatalogOptions}
+                      >
+                        Thử lại
+                      </button>
                     </div>
                   )}
 

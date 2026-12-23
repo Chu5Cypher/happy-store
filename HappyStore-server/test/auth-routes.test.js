@@ -46,12 +46,13 @@ test('protected write and management endpoints require authentication before dat
     }),
     fetch(`${baseUrl}/banners/1`, { method: 'DELETE' }),
     fetch(`${baseUrl}/images`),
+    fetch(`${baseUrl}/brands/admin`),
   ];
   const responses = await Promise.all(requests);
 
   assert.deepEqual(
     responses.map((response) => response.status),
-    [401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401]
+    [401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401]
   );
 });
 
