@@ -1,18 +1,13 @@
-// #region Imports & Types
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { getErrorMessage } from '../services/api';
+import {
+  getMySupportMessages,
+  mergeSupportMessages,
+  sendSupportMessage,
+  type SupportMessage,
+} from '../services/supportService';
 import { useStore } from './Layout';
 import './ContactWidget.css';
-
-interface ChatMessage {
-  id: string;
-  sender: 'customer' | 'shop';
-  senderName: string;
-  topic?: string;
-  text: string;
-  createdAt: string;
-}
-
-const CHAT_STORAGE_KEY = 'happystore_support_chat_v1';
 
 const QUICK_TOPICS = [
   'Tư vấn đồ chơi theo độ tuổi',
@@ -20,125 +15,141 @@ const QUICK_TOPICS = [
   'Góp ý / Phản hồi dịch vụ',
 ];
 
-function formatTimeNow(): string {
-  return new Date().toLocaleTimeString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+function formatMessageTime(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
 }
 
-const WELCOME_MESSAGE: ChatMessage = {
-  id: 'msg_welcome',
-  sender: 'shop',
-  senderName: 'CSKH HappyStore',
-  text: 'Xin chào! HappyStore có thể hỗ trợ gì cho bạn và bé hôm nay?',
-  createdAt: formatTimeNow(),
-};
-
-function readChatHistory(): ChatMessage[] {
-  try {
-    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
-    if (!raw) return [WELCOME_MESSAGE];
-    const parsed = JSON.parse(raw) as ChatMessage[];
-    return Array.isArray(parsed) && parsed.length > 0
-      ? parsed
-      : [WELCOME_MESSAGE];
-  } catch {
-    return [WELCOME_MESSAGE];
-  }
-}
-
-function saveChatHistory(messages: ChatMessage[]) {
-  try {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
-}
-// #endregion
-
-// #region ContactWidget Component
 export function ContactWidget() {
-  const { currentUser } = useStore();
-
+  const { currentUser, openAuth } = useStore();
+  const isCustomer = currentUser?.role === 'customer';
+  const currentUserId = currentUser?.id;
   const [isOpen, setIsOpen] = useState(false);
-  const [hasUnread, setHasUnread] = useState(true);
-  const [senderName, setSenderName] = useState(currentUser?.fullName ?? '');
-  const [contactInfo, setContactInfo] = useState(
-    currentUser?.phone || currentUser?.email || ''
-  );
   const [selectedTopic, setSelectedTopic] = useState(QUICK_TOPICS[0]);
   const [draftText, setDraftText] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>(readChatHistory);
-
+  const [statusMsg, setStatusMsg] = useState('');
+  const [sending, setSending] = useState(false);
+  const [history, setHistory] = useState<{
+    userId: number | null;
+    messages: SupportMessage[];
+    error: string;
+  }>({ userId: null, messages: [], error: '' });
+  const messages =
+    history.userId === currentUser?.id ? history.messages : [];
+  const loading = isCustomer && history.userId !== currentUserId;
+  const errorMsg = history.userId === currentUserId ? history.error : '';
   const listEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (currentUser?.fullName) {
-      setSenderName(currentUser.fullName);
-    }
-    if (currentUser?.phone || currentUser?.email) {
-      setContactInfo(currentUser.phone || currentUser.email);
-    }
-  }, [currentUser]);
+    if (!isOpen || !isCustomer || currentUserId === undefined) return;
+
+    let active = true;
+    let requestInFlight = false;
+    const controller = new AbortController();
+    const loadMessages = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const latest = await getMySupportMessages(controller.signal);
+        if (active) {
+          setHistory((previous) => ({
+            userId: currentUserId,
+            messages:
+              previous.userId === currentUserId
+                ? mergeSupportMessages(previous.messages, latest)
+                : latest,
+            error: '',
+          }));
+        }
+      } catch (error) {
+        if (active && !controller.signal.aborted) {
+          setHistory({
+            userId: currentUserId,
+            messages: [],
+            error: getErrorMessage(error),
+          });
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    void loadMessages();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadMessages();
+    }, 3000);
+    const handleFocus = () => void loadMessages();
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [isOpen, isCustomer, currentUserId]);
 
   useEffect(() => {
-    saveChatHistory(messages);
-    if (isOpen) {
-      listEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, isOpen]);
+    if (isOpen) listEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [history.messages, isOpen]);
 
-  const handleToggle = () => {
-    setIsOpen((prev) => {
-      const next = !prev;
-      if (next) setHasUnread(false);
-      return next;
-    });
-  };
-
-  const handleSendMessage = (e: FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-
-    const cleanText = draftText.trim();
-    if (!cleanText) {
-      setErrorMsg('Vui lòng nhập nội dung phản hồi gửi tới shop.');
+  const handleSendMessage = async (event: FormEvent) => {
+    event.preventDefault();
+    setHistory((previous) => ({
+      ...previous,
+      error: '',
+    }));
+    setStatusMsg('');
+    const text = draftText.trim();
+    if (!text) {
+      setHistory((previous) => ({
+        ...previous,
+        error: 'Vui lòng nhập nội dung tin nhắn.',
+      }));
       return;
     }
 
-    const displayName = senderName.trim() || 'Khách ghé thăm';
-    const userMsg: ChatMessage = {
-      id: `msg_${Date.now()}`,
-      sender: 'customer',
-      senderName: contactInfo.trim()
-        ? `${displayName} (${contactInfo.trim()})`
-        : displayName,
-      topic: selectedTopic,
-      text: cleanText,
-      createdAt: formatTimeNow(),
-    };
-
-    const autoReply: ChatMessage = {
-      id: `msg_reply_${Date.now() + 1}`,
-      sender: 'shop',
-      senderName: 'CSKH HappyStore',
-      text: `Cảm ơn ${displayName}! Shop đã nhận được phản hồi về "${selectedTopic}" và sẽ phản hồi qua ${
-        contactInfo.trim() || 'khung chat này'
-      } trong ít phút.`,
-      createdAt: formatTimeNow(),
-    };
-
-    setMessages((prev) => [...prev, userMsg, autoReply]);
-    setDraftText('');
+    setSending(true);
+    try {
+      const result = await sendSupportMessage({
+        text,
+        topic: selectedTopic,
+      });
+      setHistory((previous) => {
+        const previousMessages =
+          previous.userId === currentUserId ? previous.messages : [];
+        return {
+          userId: currentUserId ?? null,
+          messages: mergeSupportMessages(previousMessages, [result.message]),
+          error: '',
+        };
+      });
+      setDraftText('');
+      setStatusMsg(
+        result.emailNotification === 'sent'
+          ? 'Tin nhắn đã lưu và email thông báo đã gửi đến cửa hàng.'
+          : result.emailNotification === 'failed'
+            ? 'Tin nhắn đã lưu nhưng email thông báo gặp lỗi; cửa hàng vẫn xem được trong hộp thư hỗ trợ.'
+            : 'Tin nhắn đã lưu; email thông báo chưa được cấu hình, cửa hàng vẫn xem được trong hộp thư hỗ trợ.'
+      );
+    } catch (error) {
+      setHistory((previous) => ({
+        ...previous,
+        error: getErrorMessage(error),
+      }));
+    } finally {
+      setSending(false);
+    }
   };
 
-  const handleClearChat = () => {
-    const reset = [{ ...WELCOME_MESSAGE, createdAt: formatTimeNow() }];
-    setMessages(reset);
-    saveChatHistory(reset);
-  };
+  if (currentUser?.role === 'admin') return null;
 
   return (
     <div className="contact-widget">
@@ -151,120 +162,133 @@ export function ContactWidget() {
             <div>
               <div className="contact-dialog__status">
                 <span className="contact-dialog__dot" />
-                <span>Hỗ trợ trực tuyến</span>
+                <span>Đồng bộ tin nhắn trực tuyến</span>
               </div>
               <h2 className="contact-dialog__title">Nhắn Tin Cho HappyStore</h2>
             </div>
-
-            <div className="contact-dialog__actions">
-              <button
-                type="button"
-                className="contact-dialog__clear"
-                onClick={handleClearChat}
-                title="Xóa lịch sử trò chuyện"
-              >
-                Làm mới
-              </button>
-              <button
-                type="button"
-                className="contact-dialog__close"
-                onClick={() => setIsOpen(false)}
-                aria-label="Đóng hộp thoại liên hệ"
-              >
-                ✕
-              </button>
-            </div>
+            <button
+              type="button"
+              className="contact-dialog__close"
+              onClick={() => setIsOpen(false)}
+              aria-label="Đóng hộp thoại liên hệ"
+            >
+              ✕
+            </button>
           </header>
 
-          {/* Danh sách tin nhắn */}
-          <div className="contact-dialog__messages">
-            {messages.map((msg) => (
+          {isCustomer ? (
+            <>
               <div
-                key={msg.id}
-                className={`contact-msg contact-msg--${msg.sender}`}
+                className="contact-dialog__messages"
+                aria-live="polite"
+                aria-busy={loading}
               >
-                <div className="contact-msg__meta">
-                  <strong>{msg.senderName}</strong>
-                  <span>{msg.createdAt}</span>
-                </div>
-                {msg.topic && (
-                  <div className="contact-msg__topic">Chủ đề: {msg.topic}</div>
+                {loading && messages.length === 0 && (
+                  <p className="contact-dialog__empty">Đang tải lịch sử chat...</p>
                 )}
-                <p className="contact-msg__bubble">{msg.text}</p>
+                {!loading && messages.length === 0 && !errorMsg && (
+                  <p className="contact-dialog__empty">
+                    Chưa có tin nhắn. Hãy gửi câu hỏi để bắt đầu trò chuyện.
+                  </p>
+                )}
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`contact-msg contact-msg--${
+                      message.senderRole === 'customer' ? 'customer' : 'shop'
+                    }`}
+                  >
+                    <div className="contact-msg__meta">
+                      <strong>
+                        {message.senderRole === 'customer'
+                          ? currentUser.fullName
+                          : 'CSKH HappyStore'}
+                      </strong>
+                      <time dateTime={message.createdAt}>
+                        {formatMessageTime(message.createdAt)}
+                      </time>
+                    </div>
+                    {message.topic && (
+                      <div className="contact-msg__topic">
+                        Chủ đề: {message.topic}
+                      </div>
+                    )}
+                    <p className="contact-msg__bubble">{message.text}</p>
+                  </div>
+                ))}
+                <div ref={listEndRef} />
               </div>
-            ))}
-            <div ref={listEndRef} />
-          </div>
 
-          {/* Form gửi phản hồi */}
-          <form className="contact-dialog__form" onSubmit={handleSendMessage}>
-            <div className="contact-dialog__row">
-              <input
-                type="text"
-                className="contact-dialog__input"
-                placeholder="Tên của bạn"
-                value={senderName}
-                onChange={(e) => setSenderName(e.target.value)}
-              />
-              <input
-                type="text"
-                className="contact-dialog__input"
-                placeholder="SĐT hoặc Email"
-                value={contactInfo}
-                onChange={(e) => setContactInfo(e.target.value)}
-              />
-            </div>
-
-            <select
-              className="contact-dialog__select"
-              aria-label="Chọn chủ đề phản hồi"
-              value={selectedTopic}
-              onChange={(e) => setSelectedTopic(e.target.value)}
-            >
-              {QUICK_TOPICS.map((topic) => (
-                <option key={topic} value={topic}>
-                  {topic}
-                </option>
-              ))}
-            </select>
-
-            {errorMsg && (
-              <div className="contact-dialog__error" role="alert">
-                {errorMsg}
-              </div>
-            )}
-
-            <div className="contact-dialog__composer">
-              <textarea
-                rows={2}
-                className="contact-dialog__textarea"
-                placeholder="Nhập tin nhắn hoặc phản hồi của bạn..."
-                value={draftText}
-                onChange={(e) => setDraftText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage(e);
-                  }
-                }}
-              />
-              <button type="submit" className="contact-dialog__send">
-                Gửi
+              <form className="contact-dialog__form" onSubmit={handleSendMessage}>
+                <select
+                  className="contact-dialog__select"
+                  aria-label="Chọn chủ đề tin nhắn"
+                  value={selectedTopic}
+                  onChange={(event) => setSelectedTopic(event.target.value)}
+                >
+                  {QUICK_TOPICS.map((topic) => (
+                    <option key={topic} value={topic}>
+                      {topic}
+                    </option>
+                  ))}
+                </select>
+                {errorMsg && (
+                  <div className="contact-dialog__error" role="alert">
+                    {errorMsg}
+                  </div>
+                )}
+                {statusMsg && (
+                  <div className="contact-dialog__status-message" role="status">
+                    {statusMsg}
+                  </div>
+                )}
+                <div className="contact-dialog__composer">
+                  <textarea
+                    rows={2}
+                    maxLength={4000}
+                    className="contact-dialog__textarea"
+                    placeholder="Nhập tin nhắn hoặc phản hồi của bạn..."
+                    value={draftText}
+                    onChange={(event) => setDraftText(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="contact-dialog__send"
+                    disabled={sending}
+                  >
+                    {sending ? 'Đang gửi...' : 'Gửi'}
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : (
+            <div className="contact-dialog__login">
+              <p>Đăng nhập tài khoản khách hàng để gửi tin và xem lịch sử chat.</p>
+              <button
+                type="button"
+                className="contact-dialog__send"
+                onClick={() => openAuth('login')}
+              >
+                Đăng nhập
               </button>
             </div>
-          </form>
+          )}
         </section>
       )}
 
-      {/* Nút Icon Liên Hệ Nổi */}
       <button
         type="button"
         className={`contact-fab ${isOpen ? 'contact-fab--active' : ''}`}
-        onClick={handleToggle}
+        onClick={() => setIsOpen((previous) => !previous)}
         aria-expanded={isOpen}
         aria-label="Liên hệ với HappyStore"
       >
-        {hasUnread && !isOpen && <span className="contact-fab__badge">1</span>}
         <svg
           width="24"
           height="24"
@@ -283,4 +307,3 @@ export function ContactWidget() {
     </div>
   );
 }
-// #endregion

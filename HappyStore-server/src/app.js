@@ -7,6 +7,7 @@ import orderRoutes from './routes/order.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import bannerRoutes from './routes/banner.routes.js';
 import brandRoutes from './routes/brand.routes.js';
+import supportRoutes from './routes/support.routes.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/banners', bannerRoutes);
 app.use('/api/brands', brandRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/support', supportRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

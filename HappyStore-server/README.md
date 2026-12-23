@@ -76,6 +76,9 @@ is deliberately disabled.
 
 Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
 `SMTP_PASSWORD`, and `SMTP_FROM` on the server to enable order receipts.
+Set `SUPPORT_EMAIL` to the administrator inbox that receives customer support
+messages (if blank, `ADMIN_EMAIL` is used); admin replies are emailed to the
+customer's registered address when SMTP is configured.
 `PUBLIC_APP_URL` must be a publicly reachable storefront URL in production so
 email clients can load product images. When SMTP settings are absent, order
 placement still succeeds and no email is sent. Each order gets at most one
@@ -85,6 +88,18 @@ with a sandbox account before production. For Gmail, enable 2-Step
 Verification, create an App Password, and use that password (without the
 displayed spaces) as `SMTP_PASSWORD`; do not use the normal Google account
 password. Keep these real values in the ignored local `.env`, never in Git.
+
+## Customer support chat
+
+Apply `database/migrations/20261223_add_support_chat.sql` once in phpMyAdmin
+after selecting the existing `happystore` database. Customer messages and
+administrator replies are stored in MySQL and remain available after logout
+and sign-in. The customer widget refreshes the conversation every few seconds
+while open; administrators can review and reply from the **Tin nhắn phản hồi**
+section of the admin dashboard. Messages require a signed-in customer.
+Configured SMTP sends a notification to `SUPPORT_EMAIL` (or `ADMIN_EMAIL` as
+a fallback) when a customer writes, and emails an administrator's reply to the
+customer. Email delivery errors do not discard saved messages.
 - `GET /api/banners` returns active homepage banners, images, and linked product
   targets. `GET /api/brands` returns featured brands with configured logos.
 - Banner management uses admin-only `GET /api/banners/admin`,

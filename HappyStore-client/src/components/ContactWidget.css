@@ -122,6 +122,10 @@
   cursor: pointer;
 }
 
+.contact-dialog__close {
+  align-self: flex-start;
+}
+
 .contact-dialog__messages {
   max-height: 250px;
   overflow-y: auto;
@@ -172,6 +176,8 @@
   line-height: 1.45;
   color: #0f172a;
   background: #ffffff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .contact-msg--customer .contact-msg__bubble {
@@ -213,6 +219,26 @@
   resize: none;
 }
 
+.contact-dialog__empty,
+.contact-dialog__login {
+  margin: 0;
+  padding: 18px;
+  color: #475569;
+  font-size: 13px;
+  text-align: center;
+}
+
+.contact-dialog__login {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.contact-dialog__status-message {
+  font-size: 12px;
+  color: #166534;
+}
+
 .contact-dialog__error {
   font-size: 12px;
   font-weight: 700;
@@ -239,6 +265,11 @@
 
 .contact-dialog__send:hover {
   background: #0f172a;
+}
+
+.contact-dialog__send:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 @media (max-width: 480px) {

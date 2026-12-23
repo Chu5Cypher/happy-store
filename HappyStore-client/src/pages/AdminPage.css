@@ -363,6 +363,114 @@
   background: #ffffff;
 }
 
+.admin-chat-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.75fr) minmax(0, 1.6fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.admin-chat-conversations {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.admin-chat-conversation {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1e293b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-chat-conversation--active {
+  border-color: #1e293b;
+  background: #fef9c3;
+  box-shadow: 2px 2px 0 #1e293b;
+}
+
+.admin-chat-conversation span {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-chat-conversation__latest {
+  color: #334155 !important;
+}
+
+.admin-chat-thread {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-chat-empty,
+.admin-chat-error {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+}
+
+.admin-chat-error {
+  color: #b91c1c;
+}
+
+.admin-chat-item__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.admin-chat-item__meta time {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.admin-chat-item__topic {
+  margin-bottom: 4px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.admin-chat-item__text {
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-chat-reply {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.admin-chat-reply textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+
+.admin-chat-reply .auth-submit {
+  width: auto;
+  align-self: stretch;
+}
+
 @media (max-width: 900px) {
   .admin-workspace {
     grid-template-columns: 1fr;
@@ -376,6 +484,14 @@
 
   .admin-menu__header {
     width: 100%;
+  }
+
+  .admin-chat-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-chat-conversations {
+    max-height: 220px;
   }
 
   .admin-menu__item {

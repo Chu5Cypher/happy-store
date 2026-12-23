@@ -1,5 +1,11 @@
 // #region Imports & Types
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../components/Layout';
 import { AdminBannerManager } from '../components/AdminBannerManager';
@@ -12,6 +18,14 @@ import {
 } from '../services/productService';
 import { getMyOrders, type OrderSummary } from '../services/orderService';
 import { getErrorMessage } from '../services/api';
+import {
+  getSupportConversationMessages,
+  getSupportConversations,
+  mergeSupportMessages,
+  sendAdminSupportMessage,
+  type SupportConversation,
+  type SupportMessage,
+} from '../services/supportService';
 import './AdminPage.css';
 
 type AdminSectionKey =
@@ -77,15 +91,6 @@ interface ManagedReview {
   approved: boolean;
 }
 
-interface SupportChatMessage {
-  id: string;
-  sender: 'customer' | 'shop';
-  senderName: string;
-  topic?: string;
-  text: string;
-  createdAt: string;
-}
-
 const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
   {
     key: 'products',
@@ -138,8 +143,6 @@ const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
 ];
 
 const NEWS_STORAGE_KEY = 'happystore_news_v1';
-const CHAT_STORAGE_KEY = 'happystore_support_chat_v1';
-
 const EMPTY_PRODUCT_FORM: ProductFormState = {
   id: null,
   code: '',
@@ -275,25 +278,6 @@ function readAllReviews(products: ProductItem[]): ManagedReview[] {
   return results;
 }
 
-function readSupportMessages(): SupportChatMessage[] {
-  try {
-    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as SupportChatMessage[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveSupportMessages(list: SupportChatMessage[]) {
-  try {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
-}
-
 function renderOrderStatusBadge(status: OrderStatus) {
   switch (status) {
     case 'confirmed':
@@ -365,10 +349,38 @@ export default function AdminPage() {
   // #endregion
 
   // #region State 7: Tin nhắn phản hồi khách hàng
-  const [chatMessages, setChatMessages] =
-    useState<SupportChatMessage[]>(readSupportMessages);
+  const [conversations, setConversations] = useState<SupportConversation[]>([]);
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [chatThread, setChatThread] = useState<{
+    userId: number;
+    messages: SupportMessage[];
+  } | null>(null);
+  const chatMessages =
+    chatThread?.userId === selectedUserId ? chatThread.messages : [];
+  const chatLoading =
+    selectedUserId !== null && chatThread?.userId !== selectedUserId;
+  const [chatError, setChatError] = useState('');
   const [adminReplyText, setAdminReplyText] = useState('');
+  const [replying, setReplying] = useState(false);
   // #endregion
+
+  const refreshSupportConversations = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const latest = await getSupportConversations(signal);
+        setConversations(latest);
+        setSelectedUserId((current) =>
+          current && latest.some((conversation) => conversation.userId === current)
+            ? current
+            : latest[0]?.userId ?? null
+        );
+        setChatError('');
+      } catch (error) {
+        if (!signal?.aborted) setChatError(getErrorMessage(error));
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -389,10 +401,91 @@ export default function AdminPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (activeMenu !== 'messages') return;
+    let active = true;
+    let requestInFlight = false;
+    const controller = new AbortController();
+    const loadConversations = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const latest = await getSupportConversations(controller.signal);
+        if (!active) return;
+        setConversations(latest);
+        setSelectedUserId((current) =>
+          current && latest.some((conversation) => conversation.userId === current)
+            ? current
+            : latest[0]?.userId ?? null
+        );
+        setChatError('');
+      } catch (error) {
+        if (active && !controller.signal.aborted) {
+          setChatError(getErrorMessage(error));
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+    void loadConversations();
+    const timer = window.setInterval(
+      () => void loadConversations(),
+      5000
+    );
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [activeMenu]);
+
+  useEffect(() => {
+    if (activeMenu !== 'messages' || selectedUserId === null) return;
+
+    let active = true;
+    let requestInFlight = false;
+    const controller = new AbortController();
+    const loadMessages = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const latest = await getSupportConversationMessages(
+          selectedUserId,
+          controller.signal
+        );
+        if (active) {
+          setChatThread((previous) => ({
+            userId: selectedUserId,
+            messages:
+              previous?.userId === selectedUserId
+                ? mergeSupportMessages(previous.messages, latest)
+                : latest,
+          }));
+          setChatError('');
+        }
+      } catch (error) {
+        if (active && !controller.signal.aborted) {
+          setChatError(getErrorMessage(error));
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    void loadMessages();
+    const timer = window.setInterval(() => void loadMessages(), 3000);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [activeMenu, selectedUserId]);
+
   const countsByMenu = useMemo(() => {
-    const customerMessagesCount = chatMessages.filter(
-      (m) => m.sender === 'customer'
-    ).length;
+    const customerMessagesCount = conversations.reduce(
+      (total, conversation) => total + conversation.messageCount,
+      0
+    );
     const totalStock = products.reduce((sum, p) => sum + (p.stock || 0), 0);
     const revenueCompleted = orders
       .filter((order) => order.status !== 'cancelled')
@@ -410,7 +503,7 @@ export default function AdminPage() {
       outOfStock: products.filter((p) => p.stock <= 0).length,
       revenueCompleted,
     };
-  }, [products, orders, newsList, reviews, chatMessages]);
+  }, [products, orders, newsList, reviews, conversations]);
 
   const currentMenuMeta = useMemo(
     () =>
@@ -607,7 +700,6 @@ export default function AdminPage() {
       setOrders(await getMyOrders());
       handleResetAdminProducts();
       setReviews(readAllReviews(products));
-      setChatMessages(readSupportMessages());
       setBannerNotice('Đã tải dữ liệu mới nhất từ máy chủ.');
     } catch (error) {
       setOrdersError(getErrorMessage(error));
@@ -723,29 +815,37 @@ export default function AdminPage() {
   // #endregion
 
   // #region Handlers: Phản hồi tin nhắn khách hàng
-  const handleSendAdminReply = (e: FormEvent) => {
+  const handleSendAdminReply = async (e: FormEvent) => {
     e.preventDefault();
     const clean = adminReplyText.trim();
-    if (!clean) return;
+    if (!clean || selectedUserId === null) return;
 
-    const reply: SupportChatMessage = {
-      id: `msg_admin_${Date.now()}`,
-      sender: 'shop',
-      senderName: currentUser?.fullName || 'CSKH HappyStore',
-      text: clean,
-      createdAt: new Date().toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    };
-
-    const next = [...chatMessages, reply];
-    setChatMessages(next);
-    saveSupportMessages(next);
-    setAdminReplyText('');
-    setBannerNotice(
-      'Đã gửi phản hồi trực tiếp tới hộp thoại chat của khách hàng.'
-    );
+    setReplying(true);
+    setChatError('');
+    try {
+      const result = await sendAdminSupportMessage(selectedUserId, clean);
+      setChatThread((previous) => {
+        const previousMessages =
+          previous?.userId === selectedUserId ? previous.messages : [];
+        return {
+          userId: selectedUserId,
+          messages: mergeSupportMessages(previousMessages, [result.message]),
+        };
+      });
+      setAdminReplyText('');
+      setBannerNotice(
+        result.emailNotification === 'sent'
+          ? 'Đã lưu phản hồi và gửi email thông báo cho khách hàng.'
+          : result.emailNotification === 'failed'
+            ? 'Đã lưu phản hồi nhưng email thông báo bị lỗi; khách vẫn thấy tin nhắn khi đăng nhập.'
+            : 'Đã lưu phản hồi; SMTP chưa được cấu hình, khách vẫn thấy tin nhắn khi đăng nhập.'
+      );
+      void refreshSupportConversations();
+    } catch (error) {
+      setChatError(getErrorMessage(error));
+    } finally {
+      setReplying(false);
+    }
   };
   // #endregion
 
@@ -1788,86 +1888,131 @@ export default function AdminPage() {
             <section className="admin-panel">
               <div className="admin-panel__head">
                 <h2 className="admin-panel__title">
-                  Hộp Thư Phản Hồi Từ Khách Hàng ({countsByMenu.messages} tin
-                  nhắn)
+                  Hội thoại hỗ trợ ({conversations.length} khách hàng)
                 </h2>
                 <button
                   type="button"
                   className="admin-mini-btn"
-                  onClick={() => setChatMessages(readSupportMessages())}
+                  onClick={() => void refreshSupportConversations()}
                 >
-                  ↻ Tải tin nhắn mới
+                  ↻ Làm mới
                 </button>
               </div>
-
-              <div className="admin-chat-box">
-                {chatMessages.length === 0 ? (
-                  <p style={{ margin: 0, color: '#475569' }}>
-                    Chưa có tin nhắn nào từ nút Liên hệ shop.
-                  </p>
-                ) : (
-                  chatMessages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`admin-chat-item admin-chat-item--${msg.sender}`}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          gap: 12,
-                          fontSize: 12,
-                          marginBottom: 4,
-                        }}
+              {chatError && (
+                <p className="admin-chat-error" role="alert">
+                  {chatError}
+                </p>
+              )}
+              <div className="admin-chat-layout">
+                <aside className="admin-chat-conversations" aria-label="Danh sách hội thoại">
+                  {conversations.length === 0 ? (
+                    <p className="admin-chat-empty">
+                      Chưa có tin nhắn hỗ trợ từ khách hàng.
+                    </p>
+                  ) : (
+                    conversations.map((conversation) => (
+                      <button
+                        key={conversation.userId}
+                        type="button"
+                        className={`admin-chat-conversation ${
+                          selectedUserId === conversation.userId
+                            ? 'admin-chat-conversation--active'
+                            : ''
+                        }`}
+                        onClick={() => setSelectedUserId(conversation.userId)}
                       >
-                        <strong>
-                          {msg.sender === 'customer'
-                            ? 'Khách hàng: '
-                            : 'Shop: '}
-                          {msg.senderName}
-                        </strong>
-                        <span>{msg.createdAt}</span>
-                      </div>
-                      {msg.topic && (
-                        <div
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 800,
-                            marginBottom: 4,
-                            color: '#1e293b',
-                          }}
-                        >
-                          Chủ đề: {msg.topic}
-                        </div>
-                      )}
-                      <div style={{ fontSize: 14, lineHeight: 1.45 }}>
-                        {msg.text}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+                        <strong>{conversation.customerName}</strong>
+                        <span>{conversation.customerEmail}</span>
+                        <span className="admin-chat-conversation__latest">
+                          {conversation.latestSenderRole === 'admin'
+                            ? 'Shop: '
+                            : ''}
+                          {conversation.latestMessage}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </aside>
 
-              <form
-                onSubmit={handleSendAdminReply}
-                style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}
-              >
-                <input
-                  type="text"
-                  className="auth-field__input"
-                  style={{ flex: 1, minWidth: 240 }}
-                  placeholder="Nhập nội dung Admin trả lời khách hàng..."
-                  value={adminReplyText}
-                  onChange={(e) => setAdminReplyText(e.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="auth-submit"
-                  style={{ width: 'auto' }}
-                >
-                  Gửi Phản Hồi Cho Khách
-                </button>
-              </form>
+                <div className="admin-chat-thread">
+                  {selectedUserId === null ? (
+                    <p className="admin-chat-empty">
+                      Chọn một hội thoại để xem lịch sử và trả lời.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="admin-chat-box" aria-live="polite">
+                        {chatLoading && chatMessages.length === 0 ? (
+                          <p className="admin-chat-empty">
+                            Đang tải lịch sử trò chuyện...
+                          </p>
+                        ) : (
+                          chatMessages.map((message) => (
+                            <div
+                              key={message.id}
+                              className={`admin-chat-item admin-chat-item--${
+                                message.senderRole === 'customer'
+                                  ? 'customer'
+                                  : 'shop'
+                              }`}
+                            >
+                              <div className="admin-chat-item__meta">
+                                <strong>
+                                  {message.senderRole === 'customer'
+                                    ? 'Khách hàng'
+                                    : currentUser?.fullName || 'Quản trị viên'}
+                                </strong>
+                                <time dateTime={message.createdAt}>
+                                  {new Date(message.createdAt).toLocaleString(
+                                    'vi-VN',
+                                    {
+                                      day: '2-digit',
+                                      month: '2-digit',
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    }
+                                  )}
+                                </time>
+                              </div>
+                              {message.topic && (
+                                <div className="admin-chat-item__topic">
+                                  Chủ đề: {message.topic}
+                                </div>
+                              )}
+                              <div className="admin-chat-item__text">
+                                {message.text}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      <form
+                        onSubmit={handleSendAdminReply}
+                        className="admin-chat-reply"
+                      >
+                        <textarea
+                          className="auth-field__input"
+                          placeholder="Nhập phản hồi cho khách hàng..."
+                          maxLength={4000}
+                          rows={3}
+                          value={adminReplyText}
+                          onChange={(event) =>
+                            setAdminReplyText(event.target.value)
+                          }
+                        />
+                        <button
+                          type="submit"
+                          className="auth-submit"
+                          disabled={replying || !adminReplyText.trim()}
+                        >
+                          {replying ? 'Đang gửi...' : 'Gửi phản hồi'}
+                        </button>
+                      </form>
+                    </>
+                  )}
+                </div>
+              </div>
             </section>
           )}
         </div>
