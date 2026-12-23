@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,13 +33,17 @@ export async function listExistingImages(
         const pathFromImages = relative(imagesDirectory, filePath)
           .split(sep)
           .join('/');
-        images.push(`/images/${pathFromImages}`);
+        const content = await readFile(filePath);
+        images.push({
+          path: `/images/${pathFromImages}`,
+          sha256: createHash('sha256').update(content).digest('hex'),
+        });
       }
     }
   }
 
   await visit(imagesDirectory);
   return images.sort((first, second) =>
-    first.localeCompare(second, 'en', { sensitivity: 'base' })
+    first.path.localeCompare(second.path, 'en', { sensitivity: 'base' })
   );
 }

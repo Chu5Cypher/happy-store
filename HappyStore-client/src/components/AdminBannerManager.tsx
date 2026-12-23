@@ -143,6 +143,10 @@ export function AdminBannerManager({ products }: AdminBannerManagerProps) {
     }
 
     const input = toBannerInput(form);
+    if (!input.imageUrl.startsWith('/images/')) {
+      setError('Vui lòng chọn ảnh đang có trong thư mục images của dự án.');
+      return;
+    }
     if (
       input.targetProductId !== null &&
       (!Number.isSafeInteger(input.targetProductId) ||
@@ -297,7 +301,6 @@ export function AdminBannerManager({ products }: AdminBannerManagerProps) {
             onChange={(imageUrl) =>
               setForm((current) => ({ ...current, imageUrl }))
             }
-            required
             disabled={saving}
           />
         </div>

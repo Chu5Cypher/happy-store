@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,8 +15,14 @@ test('lists only existing image files recursively with public image paths', asyn
     await writeFile(join(root, 'notes.txt'), 'not an image');
 
     assert.deepEqual(await listExistingImages(root), [
-      '/images/banners/home.png',
-      '/images/product.jpg',
+      {
+        path: '/images/banners/home.png',
+        sha256: createHash('sha256').update('existing').digest('hex'),
+      },
+      {
+        path: '/images/product.jpg',
+        sha256: createHash('sha256').update('existing').digest('hex'),
+      },
     ]);
   } finally {
     await rm(root, { recursive: true, force: true });

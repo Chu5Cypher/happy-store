@@ -23,3 +23,115 @@
 .image-library-picker__error {
   color: #b91c1c;
 }
+
+.image-library-picker__current {
+  color: #64748b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.image-library-picker__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 65%);
+}
+
+.image-library-picker__dialog {
+  display: grid;
+  gap: 14px;
+  width: min(900px, 100%);
+  max-height: min(85vh, 800px);
+  overflow: hidden;
+  padding: 20px;
+  border: 2px solid #1e293b;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 6px 6px 0 #1e293b;
+}
+
+.image-library-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.image-library-picker__header h3,
+.image-library-picker__description {
+  margin: 0;
+}
+
+.image-library-picker__description {
+  color: #475569;
+  font-size: 14px;
+}
+
+.image-library-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  overflow: auto;
+  min-height: 100px;
+  max-height: 45vh;
+  padding: 2px;
+}
+
+.image-library-picker__item {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+}
+
+.image-library-picker__item:hover,
+.image-library-picker__item--selected {
+  border-color: #1e293b;
+  box-shadow: 2px 2px 0 #1e293b;
+}
+
+.image-library-picker__item img {
+  width: 100%;
+  height: 100px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.image-library-picker__item span {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.image-library-picker__external {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 12px;
+}
+
+.image-library-picker__file-input {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .image-library-picker__dialog {
+    padding: 14px;
+  }
+
+  .image-library-picker__external {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

@@ -101,8 +101,14 @@ that order; orders without a customer email cannot be resent.
 Administrators select product, banner, and news images from the existing files
 under `HappyStore-client/public/images`. The admin-only
 `GET /api/images` endpoint recursively lists those assets; it does not upload,
-write, or create directories. For a different deployment layout, set
-`PUBLIC_IMAGES_DIR` to the absolute path of the existing client
+write, or create directories when an existing image is selected. If an admin
+chooses an image from outside the library, the client asks for the project
+folder and copies it into the existing `HappyStore-client/public/images`
+directory; it does not create missing directories or overwrite files. An image
+with matching content already in the library is selected without making a
+duplicate. This import flow uses the File System Access API and requires a
+supported browser such as current Chrome or Edge. For a different deployment
+layout, set `PUBLIC_IMAGES_DIR` to the absolute path of the existing client
 `public/images` directory; the client host must serve that same directory.
 
 ## Customer support chat
