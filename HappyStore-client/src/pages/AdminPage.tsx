@@ -9,6 +9,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useStore } from '../components/Layout';
 import { AdminBannerManager } from '../components/AdminBannerManager';
+import { ImageUploadControl } from '../components/ImageUploadControl';
 import { getDiscountPercent, type ProductItem } from '../components/ProductCard';
 import {
   createProduct,
@@ -1300,6 +1301,18 @@ export default function AdminPage() {
                         }))
                       }
                     />
+                    <ImageUploadControl
+                      onUploaded={(imageUrl) =>
+                        setProductForm((previous) => ({
+                          ...previous,
+                          imageUrl,
+                          images: [
+                            imageUrl,
+                            ...previous.images.filter((image) => image !== imageUrl),
+                          ],
+                        }))
+                      }
+                    />
                   </div>
 
                   <div className="auth-field admin-form-full admin-product-gallery">
@@ -1333,6 +1346,17 @@ export default function AdminPage() {
                         Thêm ảnh phụ
                       </button>
                     </div>
+                    <ImageUploadControl
+                      onUploaded={(imageUrl) =>
+                        setProductForm((previous) => ({
+                          ...previous,
+                          imageUrl: previous.imageUrl.trim() || imageUrl,
+                          images: previous.images.includes(imageUrl)
+                            ? previous.images
+                            : [...previous.images, imageUrl],
+                        }))
+                      }
+                    />
                     <div className="admin-product-gallery__list">
                       {productForm.images.map((image, index) => (
                         <div
@@ -1819,7 +1843,7 @@ export default function AdminPage() {
 
                   <div className="auth-field">
                     <label className="auth-field__label" htmlFor="adm-n-cover">
-                      Ảnh bìa (URL)
+                      Ảnh bìa
                     </label>
                     <input
                       id="adm-n-cover"
@@ -1829,6 +1853,7 @@ export default function AdminPage() {
                       value={newsCover}
                       onChange={(e) => setNewsCover(e.target.value)}
                     />
+                    <ImageUploadControl onUploaded={setNewsCover} />
                   </div>
 
                   <div className="auth-field admin-form-full">

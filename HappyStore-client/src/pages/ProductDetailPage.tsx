@@ -5,6 +5,7 @@ import { getDiscountPercent, type ProductItem } from '../components/ProductCard'
 import { useStore } from '../components/Layout';
 import { getErrorMessage } from '../services/api';
 import { fetchProductById } from '../services/productApi';
+import { getPublicProductReviews } from '../utils/publicReviews.mjs';
 import './ProductDetailPage.css';
 
 export interface ProductReview {
@@ -15,6 +16,7 @@ export interface ProductReview {
   title: string;
   comment: string;
   createdAt: string;
+  approved?: boolean;
 }
 
 const REVIEWS_STORAGE_KEY = 'happystore_reviews_v1';
@@ -107,6 +109,21 @@ export function ProductDetailPage() {
     readAllReviews()
   );
 
+  useEffect(() => {
+    const handleReviewStorage = (event: StorageEvent) => {
+      if (event.key === REVIEWS_STORAGE_KEY || event.key === null) {
+        const updatedReviews = readAllReviews();
+        setAllReviews((current) =>
+          JSON.stringify(current) === JSON.stringify(updatedReviews)
+            ? current
+            : updatedReviews
+        );
+      }
+    };
+    window.addEventListener('storage', handleReviewStorage);
+    return () => window.removeEventListener('storage', handleReviewStorage);
+  }, []);
+
   const [starFilter, setStarFilter] = useState<number | 'all'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'highest' | 'lowest'>('newest');
 
@@ -180,9 +197,7 @@ export function ProductDetailPage() {
       ? product.price
       : undefined;
 
-  const productReviews = allReviews.filter(
-    (r) => String(r.productId) === String(product.id)
-  );
+  const productReviews = getPublicProductReviews(allReviews, product.id);
 
   const avgRating =
     productReviews.length === 0

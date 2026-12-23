@@ -17,7 +17,7 @@ after(async () => {
   });
 });
 
-test('order, product-write, and banner-management endpoints require authentication before database access', async () => {
+test('protected write and management endpoints require authentication before database access', async () => {
   const requests = [
     fetch(`${baseUrl}/auth/me`),
     fetch(`${baseUrl}/orders/my`),
@@ -45,12 +45,13 @@ test('order, product-write, and banner-management endpoints require authenticati
       body: JSON.stringify({}),
     }),
     fetch(`${baseUrl}/banners/1`, { method: 'DELETE' }),
+    fetch(`${baseUrl}/uploads/images`, { method: 'POST' }),
   ];
   const responses = await Promise.all(requests);
 
   assert.deepEqual(
     responses.map((response) => response.status),
-    [401, 401, 401, 401, 401, 401, 401, 401, 401, 401]
+    [401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401]
   );
 });
 

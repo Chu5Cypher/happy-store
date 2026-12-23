@@ -5,6 +5,9 @@ export function notFound(req, res) {
 }
 
 export function errorHandler(error, _req, res, _next) {
+  if (error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ message: 'Tệp tải lên vượt quá giới hạn cho phép' });
+  }
   if (error.code === 'ER_NO_REFERENCED_ROW_2') {
     return res.status(400).json({ message: 'Danh mục hoặc dữ liệu tham chiếu không tồn tại' });
   }

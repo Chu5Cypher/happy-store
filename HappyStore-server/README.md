@@ -98,6 +98,14 @@ Administrators can view all orders and resend a receipt from the order section.
 The resend endpoint is admin-only and sends to the registered email attached to
 that order; orders without a customer email cannot be resent.
 
+Administrators can upload product, banner, and news images from the dashboard.
+Uploads are restricted to PNG, JPEG, GIF, or WebP files up to 8 MB, checked
+against their file signatures, and saved under
+`HappyStore-client/public/images/uploads`. The API returns a `/images/uploads/...`
+path. For a different deployment layout, set `PUBLIC_IMAGES_DIR` to the absolute
+path of the client app's `public/images` directory; the client host must serve
+that same directory.
+
 ## Customer support chat
 
 Apply `database/migrations/20261223_add_support_chat.sql` once in phpMyAdmin
@@ -113,6 +121,8 @@ customer. Email delivery errors do not discard saved messages.
   targets. `GET /api/brands` returns featured brands with configured logos.
 - Banner management uses admin-only `GET /api/banners/admin`,
   `POST /api/banners`, `PUT /api/banners/:id`, and `DELETE /api/banners/:id`.
+- Admin image uploads use `POST /api/uploads/images` with multipart field
+  `image`; the endpoint requires an administrator.
 - Product reads are public. Product create, update, and delete require an
   authenticated admin.
 - `GET /api/categories`

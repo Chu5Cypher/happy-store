@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { ProductItem } from './ProductCard';
 import { getErrorMessage } from '../services/api';
 import { resolvePublicAssetUrl } from '../utils/publicAssetUrl';
+import { ImageUploadControl } from './ImageUploadControl';
 import {
   createBanner,
   deleteBanner,
@@ -320,6 +321,12 @@ export function AdminBannerManager({ products }: AdminBannerManagerProps) {
               <option key={imagePath} value={imagePath} />
             ))}
           </datalist>
+          <ImageUploadControl
+            disabled={saving}
+            onUploaded={(imageUrl) =>
+              setForm((current) => ({ ...current, imageUrl }))
+            }
+          />
         </div>
 
         <div className="auth-field admin-form-full">
