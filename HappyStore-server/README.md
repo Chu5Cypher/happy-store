@@ -81,7 +81,10 @@ email clients can load product images. When SMTP settings are absent, order
 placement still succeeds and no email is sent. Each order gets at most one
 automatic send attempt; failed attempts are recorded and are not retried
 automatically, avoiding duplicate invoices. SMTP delivery should be tested
-with a sandbox account before production.
+with a sandbox account before production. For Gmail, enable 2-Step
+Verification, create an App Password, and use that password (without the
+displayed spaces) as `SMTP_PASSWORD`; do not use the normal Google account
+password. Keep these real values in the ignored local `.env`, never in Git.
 - `GET /api/banners` returns active homepage banners, images, and linked product
   targets. `GET /api/brands` returns featured brands with configured logos.
 - Banner management uses admin-only `GET /api/banners/admin`,
