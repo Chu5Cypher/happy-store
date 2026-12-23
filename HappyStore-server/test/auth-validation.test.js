@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loginSchema, registerSchema } from '../src/validators/auth.schema.js';
+import {
+  googleLoginSchema,
+  loginSchema,
+  registerSchema,
+} from '../src/validators/auth.schema.js';
 
 test('registration normalizes email and validates HappyStore contact fields', () => {
   const result = registerSchema.safeParse({
@@ -41,4 +45,10 @@ test('login normalizes email and requires a password', () => {
   assert.equal(valid.success, true);
   assert.equal(valid.data.email, 'user@example.test');
   assert.equal(invalid.success, false);
+});
+
+test('Google login accepts only a bounded non-empty ID token', () => {
+  assert.equal(googleLoginSchema.safeParse({ idToken: 'signed-token' }).success, true);
+  assert.equal(googleLoginSchema.safeParse({ idToken: '' }).success, false);
+  assert.equal(googleLoginSchema.safeParse({ idToken: 'x'.repeat(8193) }).success, false);
 });

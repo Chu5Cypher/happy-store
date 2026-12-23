@@ -107,3 +107,67 @@ test('current-user response excludes internal account fields', () => {
   assert.equal('passwordHash' in response.body, false);
   assert.equal('locked' in response.body, false);
 });
+
+test('Google login creates a customer account and returns no Google subject', async () => {
+  let created;
+  const controller = createAuthController({
+    googleIdentityVerifier: async () => ({
+      subject: 'google-subject-1',
+      email: 'google@example.test',
+      fullName: 'Google Customer',
+    }),
+    userModel: {
+      findByGoogleSubject: async () => undefined,
+      findByEmail: async () => undefined,
+      createGoogleAccount: async (account) => {
+        created = account;
+        return {
+          id: 45,
+          ...account,
+          role: 'customer',
+          locked: false,
+          passwordHash: null,
+        };
+      },
+    },
+    tokenSigner: (user) => `token-for-${user.id}`,
+  });
+  const response = createResponse();
+
+  await controller.google(
+    { valid: { body: { idToken: 'verified-google-token' } } },
+    response
+  );
+
+  assert.equal(created.googleSubject, 'google-subject-1');
+  assert.equal(created.passwordHash, undefined);
+  assert.equal(response.body.user.email, 'google@example.test');
+  assert.equal('googleSubject' in response.body.user, false);
+  assert.equal('passwordHash' in response.body.user, false);
+  assert.equal(response.body.token, 'token-for-45');
+});
+
+test('Google login refuses to auto-link an existing password account', async () => {
+  const controller = createAuthController({
+    googleIdentityVerifier: async () => ({
+      subject: 'google-subject-2',
+      email: 'existing@example.test',
+      fullName: 'Existing Customer',
+    }),
+    userModel: {
+      findByGoogleSubject: async () => undefined,
+      findByEmail: async () => ({ id: 7, email: 'existing@example.test' }),
+      createGoogleAccount: async () => {
+        throw new Error('must not create');
+      },
+    },
+  });
+
+  await assert.rejects(
+    controller.google(
+      { valid: { body: { idToken: 'verified-google-token' } } },
+      createResponse()
+    ),
+    (error) => error.status === 409
+  );
+});

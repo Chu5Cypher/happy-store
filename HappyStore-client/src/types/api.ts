@@ -27,6 +27,7 @@ export interface ProductPage {
 }
 
 export interface OrderInput {
+  idempotencyKey?: string;
   customerName: string;
   phone: string;
   address: string;
@@ -44,10 +45,12 @@ export interface Order {
   shippingFee: number;
   status: string;
   createdAt: string;
+  emailStatus?: 'sent' | 'failed' | 'not_configured' | 'already_attempted';
   items: Array<{
     productId: number;
     code: string;
     name: string;
+    imageUrl: string | null;
     quantity: number;
     unitPrice: number;
   }>;

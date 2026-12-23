@@ -66,3 +66,13 @@ test('registration validation runs before persistence', async () => {
 
   assert.equal(response.status, 400);
 });
+
+test('Google login validates ID token input before attempting verification', async () => {
+  const response = await fetch(`${baseUrl}/auth/google`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+
+  assert.equal(response.status, 400);
+});

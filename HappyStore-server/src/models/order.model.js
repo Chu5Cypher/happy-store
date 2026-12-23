@@ -2,9 +2,27 @@ import pool from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 
 export async function create(
-  { customerName, phone, address, note = '', items, userId = null },
+  {
+    customerName,
+    phone,
+    address,
+    note = '',
+    items,
+    userId = null,
+    idempotencyKey = null,
+  },
   database = pool
 ) {
+  if (idempotencyKey) {
+    const [existingOrders] = await database.query(
+      'SELECT id FROM orders WHERE user_id = ? AND idempotency_key = ?',
+      [userId, idempotencyKey]
+    );
+    if (existingOrders[0]) {
+      return findById(existingOrders[0].id, database);
+    }
+  }
+
   const connection = await database.getConnection();
   let transactionStarted = false;
 
@@ -39,9 +57,19 @@ export async function create(
     const total = subtotal + shippingFee;
     const [orderResult] = await connection.query(
       `INSERT INTO orders
-         (user_id, customer_name, phone, address, total, shipping_fee, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [userId, customerName, phone, address, total, shippingFee, note || null]
+         (user_id, customer_name, phone, address, total, shipping_fee, note,
+          idempotency_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        customerName,
+        phone,
+        address,
+        total,
+        shippingFee,
+        note || null,
+        idempotencyKey,
+      ]
     );
     const orderId = orderResult.insertId;
 
@@ -75,6 +103,21 @@ export async function create(
         });
       }
     }
+    if (idempotencyKey) {
+      try {
+        const [existingOrders] = await database.query(
+          'SELECT id FROM orders WHERE user_id = ? AND idempotency_key = ?',
+          [userId, idempotencyKey]
+        );
+        if (existingOrders[0]) {
+          return findById(existingOrders[0].id, database);
+        }
+      } catch (lookupError) {
+        console.error('Order idempotency lookup failed', {
+          code: lookupError.code,
+        });
+      }
+    }
     throw error;
   } finally {
     connection.release();
@@ -93,6 +136,7 @@ export async function findById(id, executor = pool) {
   if (!order) return undefined;
   const [items] = await executor.query(
     `SELECT oi.product_id AS productId, p.code, p.name,
+            p.image_url AS imageUrl,
             oi.quantity, oi.unit_price AS unitPrice
      FROM order_items oi
      JOIN products p ON p.id = oi.product_id

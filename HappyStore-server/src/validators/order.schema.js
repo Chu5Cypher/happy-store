@@ -11,6 +11,7 @@ const orderItemSchema = z.object({
 
 export const orderSchema = z
   .object({
+    idempotencyKey: z.uuid().optional(),
     customerName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(100),
     phone: z
       .string()

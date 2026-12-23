@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { getErrorMessage } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import './AuthPage.css';
@@ -17,10 +18,27 @@ function getPostAuthPath(role: UserRole, requestedPath: string | null): string {
 }
 
 export function AuthPage() {
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  const page = <AuthPageContent googleEnabled={Boolean(googleClientId)} />;
+  return googleClientId ? (
+    <GoogleOAuthProvider clientId={googleClientId}>{page}</GoogleOAuthProvider>
+  ) : (
+    page
+  );
+}
+
+function AuthPageContent({ googleEnabled }: { googleEnabled: boolean }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, loading: authLoading, error: authError, login, register, clearError } =
-    useAuth();
+  const {
+    user,
+    loading: authLoading,
+    error: authError,
+    login,
+    loginWithGoogle,
+    register,
+    clearError,
+  } = useAuth();
 
   const queryMode = searchParams.get('mode');
   const mode: AuthMode = queryMode === 'register' ? 'register' : 'login';
@@ -92,6 +110,27 @@ export function AuthPage() {
               address.trim(),
               password
             );
+      navigate(getPostAuthPath(authenticatedUser.role, redirectPath), {
+        replace: true,
+      });
+    } catch (requestError) {
+      setErrorMsg(getErrorMessage(requestError));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (idToken?: string) => {
+    if (!idToken) {
+      setErrorMsg('Google không trả về thông tin xác thực. Vui lòng thử lại.');
+      return;
+    }
+
+    setErrorMsg('');
+    clearError();
+    setSubmitting(true);
+    try {
+      const authenticatedUser = await loginWithGoogle(idToken);
       navigate(getPostAuthPath(authenticatedUser.role, redirectPath), {
         replace: true,
       });
@@ -269,6 +308,26 @@ export function AuthPage() {
                   : 'Tạo Tài Khoản Khách Hàng'}
             </button>
           </form>
+
+          <div className="auth-google">
+            <span className="auth-google__divider">hoặc tiếp tục bằng</span>
+            {googleEnabled ? (
+              <GoogleLogin
+                onSuccess={(response) =>
+                  void handleGoogleSuccess(response.credential)
+                }
+                onError={() => setErrorMsg('Không thể đăng nhập bằng Google. Vui lòng thử lại.')}
+                text={mode === 'register' ? 'signup_with' : 'signin_with'}
+                shape="rectangular"
+                size="large"
+                width="100%"
+              />
+            ) : (
+              <p className="auth-google__hint">
+                Đăng nhập Google chưa được cấu hình trên máy chủ này.
+              </p>
+            )}
+          </div>
 
           <p className="auth-switch-hint">
             {mode === 'login' ? (

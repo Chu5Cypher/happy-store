@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { create, findByEmail, findById } from '../src/models/user.model.js';
+import {
+  create,
+  createGoogleAccount,
+  findByEmail,
+  findByGoogleSubject,
+  findById,
+} from '../src/models/user.model.js';
 
 test('email lookup alone retrieves password hash and uses a parameter', async () => {
   let query;
@@ -61,4 +67,47 @@ test('registration persists only a password hash and always assigns customer rol
     '$2b$10$hash',
   ]);
   assert.match(queries[0].sql, /'customer'/);
+});
+
+test('Google accounts persist the verified subject without a password hash', async () => {
+  const queries = [];
+  const database = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes('INSERT INTO users')) return [{ insertId: 18 }];
+      return [[{ id: 18, fullName: 'Google User', role: 'customer' }]];
+    },
+  };
+
+  await createGoogleAccount(
+    {
+      fullName: 'Google User',
+      email: 'google@example.test',
+      googleSubject: 'google-subject',
+    },
+    database
+  );
+
+  assert.deepEqual(queries[0].params, [
+    'Google User',
+    'google@example.test',
+    'google-subject',
+  ]);
+  assert.match(queries[0].sql, /VALUES \(\?, \?, NULL, \?, 'customer'\)/);
+});
+
+test('Google subject lookup is parameterized', async () => {
+  let query;
+  const database = {
+    async query(sql, params) {
+      query = { sql, params };
+      return [[{ id: 18, role: 'customer' }]];
+    },
+  };
+
+  const user = await findByGoogleSubject('google-subject', database);
+
+  assert.equal(user.id, 18);
+  assert.deepEqual(query.params, ['google-subject']);
+  assert.match(query.sql, /WHERE google_subject = \?/);
 });

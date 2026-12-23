@@ -8,6 +8,13 @@ export function login(email: string, password: string): Promise<AuthResponse> {
   });
 }
 
+export function loginWithGoogle(idToken: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ idToken }),
+  });
+}
+
 export function register(
   fullName: string,
   email: string,

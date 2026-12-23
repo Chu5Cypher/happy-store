@@ -75,7 +75,8 @@ CREATE TABLE users (
   email         VARCHAR(150) NOT NULL UNIQUE,
   phone         VARCHAR(20)  DEFAULT NULL,
   address       VARCHAR(255) DEFAULT NULL,
-  password_hash VARCHAR(255) NOT NULL,
+  password_hash VARCHAR(255) DEFAULT NULL,
+  google_subject VARCHAR(255) DEFAULT NULL UNIQUE,
   role          ENUM('customer','admin') NOT NULL DEFAULT 'customer',
   locked        BOOLEAN NOT NULL DEFAULT FALSE,
   created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -93,9 +94,13 @@ CREATE TABLE orders (
   status         ENUM('pending','confirmed','shipping','done','cancelled')
                  NOT NULL DEFAULT 'pending',
   note           VARCHAR(500) DEFAULT NULL,
+  idempotency_key CHAR(36) DEFAULT NULL,
   created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
+
+CREATE UNIQUE INDEX uq_orders_user_idempotency
+  ON orders(user_id, idempotency_key);
 
 -- ========== CHI TIẾT ĐƠN ==========
 CREATE TABLE order_items (
@@ -106,6 +111,16 @@ CREATE TABLE order_items (
   unit_price  INT UNSIGNED NOT NULL,
   FOREIGN KEY (order_id)   REFERENCES orders(id) ON DELETE CASCADE,
   FOREIGN KEY (product_id) REFERENCES products(id)
+);
+
+-- ========== TRẠNG THÁI GỬI HÓA ĐƠN EMAIL ==========
+CREATE TABLE order_email_deliveries (
+  order_id    INT PRIMARY KEY,
+  status      ENUM('sending','sent','failed') NOT NULL,
+  error_code  VARCHAR(100) DEFAULT NULL,
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 );
 
 -- Index hỗ trợ tìm kiếm
