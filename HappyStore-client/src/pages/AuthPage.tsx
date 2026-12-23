@@ -324,7 +324,11 @@ function AuthPageContent({ googleEnabled }: { googleEnabled: boolean }) {
               />
             ) : (
               <p className="auth-google__hint">
-                Đăng nhập Google chưa được cấu hình trên máy chủ này.
+                Google chưa được bật. Hãy đặt cùng OAuth Client ID trong{' '}
+                <code>HappyStore-client/.env</code> (
+                <code>VITE_GOOGLE_CLIENT_ID</code>) và{' '}
+                <code>HappyStore-server/.env</code> (
+                <code>GOOGLE_CLIENT_ID</code>), rồi khởi động lại ứng dụng.
               </p>
             )}
           </div>

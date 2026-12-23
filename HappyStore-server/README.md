@@ -60,15 +60,19 @@ second receipt.
 
 Create a Google OAuth client ID for a Web application in Google Cloud Console.
 Add the deployed storefront origin and local development origin to its
-authorized JavaScript origins. Set the same client ID as
-`VITE_GOOGLE_CLIENT_ID` in the client environment and `GOOGLE_CLIENT_ID` in
-the server environment. Rebuild the client after setting its variable. This
-Google Identity Services button uses authorized JavaScript origins; no OAuth
-client secret is needed in the browser. The server verifies ID token
-signature, issuer, expiration, audience, and verified-email claim. A new
-verified Google identity creates a customer account. If the email already
-belongs to a password account, sign in with that existing method; automatic
-account linking is deliberately disabled.
+authorized JavaScript origins. Set the same client ID as `VITE_GOOGLE_CLIENT_ID`
+in `HappyStore-client/.env` and `GOOGLE_CLIENT_ID` in
+`HappyStore-server/.env`; these example files are blank until configured.
+Restart the client and server after setting the variables (rebuild the client
+for production). If the login page says Google is not enabled, its client ID
+is missing from the client environment; if the API reports missing
+`GOOGLE_CLIENT_ID`, the server environment is not configured. This Google
+Identity Services button uses authorized JavaScript origins; no OAuth client
+secret is needed in the browser. The server verifies ID token signature,
+issuer, expiration, audience, and verified-email claim. A new verified Google
+identity creates a customer account. If the email already belongs to a
+password account, sign in with that existing method; automatic account linking
+is deliberately disabled.
 
 Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
 `SMTP_PASSWORD`, and `SMTP_FROM` on the server to enable order receipts.

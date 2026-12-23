@@ -81,5 +81,9 @@ test('Google identity verifier rejects invalid signatures and missing configurat
   });
 
   await assert.rejects(invalidToken('bad-token'), (error) => error.status === 401);
-  await assert.rejects(unconfigured('token'), (error) => error.status === 503);
+  await assert.rejects(
+    unconfigured('token'),
+    (error) =>
+      error.status === 503 && error.message.includes('GOOGLE_CLIENT_ID')
+  );
 });

@@ -12,7 +12,10 @@ export function createGoogleIdentityVerifier({
   return async function verifyGoogleIdentity(idToken) {
     const audience = getClientId();
     if (!audience) {
-      throw new HttpError(503, 'Đăng nhập Google chưa được cấu hình');
+      throw new HttpError(
+        503,
+        'Đăng nhập Google chưa được cấu hình trên máy chủ (thiếu GOOGLE_CLIENT_ID)'
+      );
     }
 
     let payload;
