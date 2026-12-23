@@ -21,6 +21,8 @@ test('order, product-write, and banner-management endpoints require authenticati
   const requests = [
     fetch(`${baseUrl}/auth/me`),
     fetch(`${baseUrl}/orders/my`),
+    fetch(`${baseUrl}/orders/admin`),
+    fetch(`${baseUrl}/orders/1/resend-receipt`, { method: 'POST' }),
     fetch(`${baseUrl}/orders`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -48,7 +50,7 @@ test('order, product-write, and banner-management endpoints require authenticati
 
   assert.deepEqual(
     responses.map((response) => response.status),
-    [401, 401, 401, 401, 401, 401, 401, 401]
+    [401, 401, 401, 401, 401, 401, 401, 401, 401, 401]
   );
 });
 

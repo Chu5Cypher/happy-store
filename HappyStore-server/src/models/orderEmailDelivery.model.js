@@ -9,6 +9,18 @@ export async function claim(orderId, database = pool) {
   return result.affectedRows === 1;
 }
 
+export async function claimRetry(orderId, database = pool) {
+  const [updated] = await database.query(
+    `UPDATE order_email_deliveries
+     SET status = 'sending', error_code = NULL,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE order_id = ? AND status IN ('sent', 'failed')`,
+    [orderId]
+  );
+  if (updated.affectedRows === 1) return true;
+  return claim(orderId, database);
+}
+
 export async function markSent(orderId, database = pool) {
   await database.query(
     `UPDATE order_email_deliveries

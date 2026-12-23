@@ -198,3 +198,114 @@ test('admins can inspect orders belonging to other accounts', async () => {
 
   assert.equal(response.body, order);
 });
+
+test('admin can manually resend an order receipt to its registered customer email', async () => {
+  const events = [];
+  const controller = createOrderController({
+    orderModel: {
+      findById: async (id) => ({
+        id,
+        customerEmail: 'buyer@example.test',
+        items: [],
+      }),
+    },
+    deliveryModel: {
+      claimRetry: async (id) => {
+        events.push(['claim', id]);
+        return true;
+      },
+      markSent: async (id) => events.push(['sent', id]),
+      markFailed: async () => assert.fail('successful resend should not fail'),
+    },
+    receiptEmail: {
+      isConfigured: () => true,
+      send: async (order, recipient) =>
+        events.push(['send', order.id, recipient]),
+    },
+    logger: { error: () => assert.fail('unexpected resend failure') },
+  });
+  const response = createResponse();
+
+  await controller.resendReceipt(
+    { valid: { params: { id: 64 } } },
+    response
+  );
+
+  assert.deepEqual(events, [
+    ['claim', 64],
+    ['send', 64, 'buyer@example.test'],
+    ['sent', 64],
+  ]);
+  assert.equal(response.body.emailStatus, 'sent');
+  assert.equal(response.body.recipientEmail, 'buyer@example.test');
+});
+
+test('manual resend gives safe remediation for Gmail authentication failures', async () => {
+  const controller = createOrderController({
+    orderModel: {
+      findById: async () => ({
+        id: 65,
+        customerEmail: 'buyer@example.test',
+        items: [],
+      }),
+    },
+    deliveryModel: {
+      claimRetry: async () => true,
+      markFailed: async () => {},
+    },
+    receiptEmail: {
+      isConfigured: () => true,
+      send: async () => {
+        throw Object.assign(new Error('credentials withheld'), {
+          code: 'EAUTH',
+        });
+      },
+    },
+    logger: { error: () => {} },
+  });
+
+  await assert.rejects(
+    controller.resendReceipt({ valid: { params: { id: 65 } } }, createResponse()),
+    (error) =>
+      error.status === 502 &&
+      error.message.includes('Google App Password') &&
+      !error.message.includes('credentials withheld')
+  );
+});
+
+test('automatic receipt reports a Gmail authentication failure without exposing SMTP details', async () => {
+  const controller = createOrderController({
+    orderModel: { create: async () => ({ id: 66 }) },
+    deliveryModel: {
+      claim: async () => true,
+      markFailed: async () => {},
+    },
+    receiptEmail: {
+      isConfigured: () => true,
+      send: async () => {
+        throw Object.assign(new Error('private SMTP details'), {
+          code: 'EAUTH',
+        });
+      },
+    },
+    logger: {
+      error: (_message, details) => {
+        assert.equal(details.code, 'EAUTH');
+        assert.match(details.hint, /Google App Password/);
+        assert.equal(JSON.stringify(details).includes('private SMTP details'), false);
+      },
+    },
+  });
+  const response = createResponse();
+
+  await controller.create(
+    {
+      user: { id: 12, role: 'customer', email: 'buyer@example.test' },
+      valid: { body: { customerName: 'Buyer' } },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.body.emailStatus, 'auth_failed');
+});

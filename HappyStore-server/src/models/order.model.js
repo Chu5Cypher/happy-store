@@ -126,10 +126,13 @@ export async function create(
 
 export async function findById(id, executor = pool) {
   const [orders] = await executor.query(
-    `SELECT id, user_id AS userId, customer_name AS customerName, phone,
-            address, total, shipping_fee AS shippingFee, status,
-            note, created_at AS createdAt
-     FROM orders WHERE id = ?`,
+    `SELECT o.id, o.user_id AS userId, o.customer_name AS customerName,
+            u.email AS customerEmail, o.phone, o.address, o.total,
+            o.shipping_fee AS shippingFee, o.status, o.note,
+            o.created_at AS createdAt
+     FROM orders o
+     LEFT JOIN users u ON u.id = o.user_id
+     WHERE o.id = ?`,
     [id]
   );
   const order = orders[0];
@@ -144,6 +147,18 @@ export async function findById(id, executor = pool) {
     [id]
   );
   return { ...order, items };
+}
+
+export async function findAllForAdmin(database = pool) {
+  const [rows] = await database.query(
+    `SELECT o.id, o.user_id AS userId, o.customer_name AS customerName,
+            u.email AS customerEmail, o.total, o.status,
+            o.created_at AS createdAt
+     FROM orders o
+     LEFT JOIN users u ON u.id = o.user_id
+     ORDER BY o.id DESC`
+  );
+  return rows.map((row) => ({ ...row, total: Number(row.total) }));
 }
 
 export async function findByUser(userId, database = pool) {

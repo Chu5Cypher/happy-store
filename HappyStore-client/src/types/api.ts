@@ -45,7 +45,12 @@ export interface Order {
   shippingFee: number;
   status: string;
   createdAt: string;
-  emailStatus?: 'sent' | 'failed' | 'not_configured' | 'already_attempted';
+  emailStatus?:
+    | 'sent'
+    | 'failed'
+    | 'auth_failed'
+    | 'not_configured'
+    | 'already_attempted';
   items: Array<{
     productId: number;
     code: string;

@@ -77,3 +77,25 @@ test('receipt email omits unsafe image schemes and reports SMTP configuration', 
   const unconfigured = createOrderReceiptEmail({ env: {} });
   assert.equal(unconfigured.isConfigured(), false);
 });
+
+test('Gmail App Password formatting spaces are removed before SMTP authentication', async () => {
+  let transportOptions;
+  const service = createOrderReceiptEmail({
+    env: {
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_PORT: '587',
+      SMTP_USER: 'sender@example.test ',
+      SMTP_PASSWORD: ' abcd efgh ijkl mnop ',
+      SMTP_FROM: 'sender@example.test',
+    },
+    createTransport: (options) => {
+      transportOptions = options;
+      return { sendMail: async () => {} };
+    },
+  });
+
+  await service.send({ id: 1, items: [] }, 'customer@example.test');
+
+  assert.equal(transportOptions.auth.user, 'sender@example.test');
+  assert.equal(transportOptions.auth.pass, 'abcdefghijklmnop');
+});

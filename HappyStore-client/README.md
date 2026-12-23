@@ -35,4 +35,5 @@ stored in browser local storage and sent with protected requests. Checkout,
 order confirmation, order history, and admin product changes require a
 server-verified account. Admin accounts must be provisioned with the server's
 `npm run create-admin` command; the client contains no default credentials or
-role editor.
+role editor. The admin product editor manages the detail-page image gallery:
+add or remove HTTPS/local `/images/` URLs and select the primary image.

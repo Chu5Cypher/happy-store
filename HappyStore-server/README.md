@@ -88,6 +88,15 @@ with a sandbox account before production. For Gmail, enable 2-Step
 Verification, create an App Password, and use that password (without the
 displayed spaces) as `SMTP_PASSWORD`; do not use the normal Google account
 password. Keep these real values in the ignored local `.env`, never in Git.
+For Gmail `EAUTH` errors, revoke any exposed App Password and create a new one
+after enabling 2-Step Verification. The API removes formatting whitespace from
+Gmail App Passwords; verify the account, App Password, SMTP username and sender
+address, then use the admin **Gửi hóa đơn** button to retry delivery. Other SMTP
+providers retain password whitespace unchanged.
+
+Administrators can view all orders and resend a receipt from the order section.
+The resend endpoint is admin-only and sends to the registered email attached to
+that order; orders without a customer email cannot be resent.
 
 ## Customer support chat
 

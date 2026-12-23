@@ -66,6 +66,13 @@ export default function OrderConfirmationPage() {
       {emailStatus === 'failed' && (
         <p role="status">
           Đơn hàng đã được ghi nhận, nhưng hiện chưa gửi được email hóa đơn.
+          Vui lòng liên hệ cửa hàng để được hỗ trợ.
+        </p>
+      )}
+      {emailStatus === 'auth_failed' && (
+        <p role="alert">
+          Gmail từ chối xác thực SMTP. Quản trị viên cần cập nhật Google App
+          Password trong cấu hình máy chủ rồi gửi lại hóa đơn.
         </p>
       )}
       {emailStatus === 'not_configured' && (

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { create, findByUser } from '../src/models/order.model.js';
+import {
+  create,
+  findAllForAdmin,
+  findByUser,
+} from '../src/models/order.model.js';
 
 function createFakeDatabase({ stock = 4, failOnItemInsert = false } = {}) {
   const state = {
@@ -42,7 +46,7 @@ function createFakeDatabase({ stock = 4, failOnItemInsert = false } = {}) {
         state.stock -= params[0];
         return [{ affectedRows: 1 }];
       }
-      if (sql.includes('FROM orders WHERE id')) {
+      if (sql.includes('FROM orders o')) {
         return [[{
           id: 31,
           userId: null,
@@ -151,7 +155,7 @@ test('duplicate checkout idempotency key returns the existing users order withou
         idempotencyLookups += 1;
         return idempotencyLookups === 1 ? [[]] : [[{ id: 31 }]];
       }
-      if (sql.includes('FROM orders WHERE id = ?')) {
+      if (sql.includes('FROM orders o')) {
         return [[{
           id: 31,
           userId: 12,
@@ -199,7 +203,7 @@ test('existing idempotency key returns its order before stock checks', async () 
         assert.deepEqual(params, [12, idempotencyKey]);
         return [[{ id: 31 }]];
       }
-      if (sql.includes('FROM orders WHERE id = ?')) {
+      if (sql.includes('FROM orders o')) {
         return [[{ id: 31, userId: 12, total: 500000 }]];
       }
       if (sql.includes('FROM order_items')) {
@@ -229,4 +233,27 @@ test('my orders return database decimal totals as numbers', async () => {
   const orders = await findByUser(12, database);
 
   assert.equal(orders[0].total, 350000);
+});
+
+test('admin order list includes customer email for receipt delivery', async () => {
+  let sqlText;
+  const database = {
+    async query(sql) {
+      sqlText = sql;
+      return [[
+        {
+          id: 9,
+          customerName: 'Buyer',
+          customerEmail: 'buyer@example.test',
+          total: '120000.00',
+        },
+      ]];
+    },
+  };
+
+  const orders = await findAllForAdmin(database);
+
+  assert.match(sqlText, /LEFT JOIN users/);
+  assert.equal(orders[0].customerEmail, 'buyer@example.test');
+  assert.equal(orders[0].total, 120000);
 });

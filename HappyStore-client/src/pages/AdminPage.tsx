@@ -16,7 +16,11 @@ import {
   updateProduct,
   type ProductInput,
 } from '../services/productService';
-import { getMyOrders, type OrderSummary } from '../services/orderService';
+import {
+  getAdminOrders,
+  resendOrderReceipt,
+  type OrderSummary,
+} from '../services/orderService';
 import { getErrorMessage } from '../services/api';
 import {
   getSupportConversationMessages,
@@ -65,6 +69,7 @@ interface ProductFormState {
   promoTag: string;
   imageUrl: string;
   images: string[];
+  additionalImageUrl: string;
   description: string;
 }
 
@@ -161,6 +166,7 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   promoTag: '',
   imageUrl: '',
   images: [],
+  additionalImageUrl: '',
   description: '',
 };
 
@@ -191,6 +197,16 @@ const SEED_NEWS: NewsArticle[] = [
 
 function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
+}
+
+function isSafeProductImageUrl(value: string): boolean {
+  if (value.startsWith('/images/') && !value.startsWith('//')) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
 }
 
 function toProductInput(product: ProductItem): ProductInput {
@@ -324,6 +340,9 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState('');
+  const [resendingReceiptId, setResendingReceiptId] = useState<number | null>(
+    null
+  );
   // #endregion
 
   // #region State 4: Tài khoản khách hàng
@@ -385,7 +404,7 @@ export default function AdminPage() {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    getMyOrders(controller.signal)
+    getAdminOrders(controller.signal)
       .then((result) => {
         if (active) setOrders(result);
       })
@@ -551,6 +570,7 @@ export default function AdminPage() {
       promoTag: item.promoTag ?? '',
       imageUrl: firstImg,
       images: item.images ?? [],
+      additionalImageUrl: '',
       description: item.description ?? '',
     });
     setProductError('');
@@ -638,6 +658,67 @@ export default function AdminPage() {
       setSavingProduct(false);
     }
   };
+
+  const handleResendReceipt = async (order: OrderSummary) => {
+    setOrdersError('');
+    setResendingReceiptId(order.id);
+    try {
+      const result = await resendOrderReceipt(order.id);
+      setBannerNotice(
+        `Đã gửi lại hóa đơn đơn hàng #${order.id} đến ${result.recipientEmail}.`
+      );
+    } catch (error) {
+      setOrdersError(getErrorMessage(error));
+    } finally {
+      setResendingReceiptId(null);
+    }
+  };
+
+  const handleAddAdditionalImage = () => {
+    const imageUrl = productForm.additionalImageUrl.trim();
+    if (!imageUrl || !isSafeProductImageUrl(imageUrl)) {
+      setProductError('Ảnh phụ cần là đường dẫn /images/ hoặc địa chỉ HTTPS.');
+      return;
+    }
+    if (productForm.images.length >= 20) {
+      setProductError('Mỗi sản phẩm được quản lý tối đa 20 ảnh.');
+      return;
+    }
+    if (productForm.images.includes(imageUrl)) {
+      setProductError('Ảnh này đã có trong thư viện sản phẩm.');
+      return;
+    }
+
+    setProductError('');
+    setProductForm((previous) => ({
+      ...previous,
+      images: [...previous.images, imageUrl],
+      additionalImageUrl: '',
+    }));
+  };
+
+  const handleRemoveProductImage = (imageUrl: string) => {
+    setProductForm((previous) => {
+      const images = previous.images.filter((image) => image !== imageUrl);
+      const imageUrlIsPrimary = previous.imageUrl.trim() === imageUrl;
+      return {
+        ...previous,
+        images,
+        imageUrl: imageUrlIsPrimary ? (images[0] ?? '') : previous.imageUrl,
+      };
+    });
+  };
+
+  const handleSetPrimaryImage = (imageUrl: string) => {
+    setProductForm((previous) => ({
+      ...previous,
+      imageUrl,
+      images: [
+        imageUrl,
+        ...previous.images.filter((image) => image !== imageUrl),
+      ],
+    }));
+  };
   // #endregion
 
   // #region Handlers: Kho hàng
@@ -697,7 +778,7 @@ export default function AdminPage() {
     setOrdersLoading(true);
     setOrdersError('');
     try {
-      setOrders(await getMyOrders());
+      setOrders(await getAdminOrders());
       handleResetAdminProducts();
       setReviews(readAllReviews(products));
       setBannerNotice('Đã tải dữ liệu mới nhất từ máy chủ.');
@@ -1221,6 +1302,85 @@ export default function AdminPage() {
                     />
                   </div>
 
+                  <div className="auth-field admin-form-full admin-product-gallery">
+                    <label className="auth-field__label">
+                      Ảnh hiển thị trong trang chi tiết sản phẩm
+                    </label>
+                    <div className="admin-product-gallery__add">
+                      <input
+                        type="url"
+                        className="auth-field__input"
+                        placeholder="https://... hoặc /images/..."
+                        value={productForm.additionalImageUrl}
+                        onChange={(event) =>
+                          setProductForm((previous) => ({
+                            ...previous,
+                            additionalImageUrl: event.target.value,
+                          }))
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            handleAddAdditionalImage();
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="admin-mini-btn admin-mini-btn--dark"
+                        onClick={handleAddAdditionalImage}
+                      >
+                        Thêm ảnh phụ
+                      </button>
+                    </div>
+                    <div className="admin-product-gallery__list">
+                      {productForm.images.map((image, index) => (
+                        <div
+                          key={`${image}-${index}`}
+                          className="admin-product-gallery__item"
+                        >
+                          <img src={image} alt={`Ảnh sản phẩm ${index + 1}`} />
+                          <span>
+                            {image === productForm.imageUrl.trim()
+                              ? 'Ảnh chính'
+                              : `Ảnh phụ ${index}`}
+                          </span>
+                          {image !== productForm.imageUrl.trim() && (
+                            <button
+                              type="button"
+                              className="admin-mini-btn"
+                              onClick={() => handleSetPrimaryImage(image)}
+                            >
+                              Đặt làm ảnh chính
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="admin-mini-btn admin-mini-btn--danger"
+                            onClick={() => handleRemoveProductImage(image)}
+                            aria-label={`Xóa ảnh ${index + 1}`}
+                          >
+                            Xóa ảnh
+                          </button>
+                        </div>
+                      ))}
+                      {productForm.images.length === 0 &&
+                        productForm.imageUrl.trim() && (
+                          <div className="admin-product-gallery__item">
+                            <img
+                              src={productForm.imageUrl.trim()}
+                              alt="Ảnh chính sản phẩm"
+                            />
+                            <span>Ảnh chính (chưa lưu)</span>
+                          </div>
+                        )}
+                      {productForm.images.length === 0 &&
+                        !productForm.imageUrl.trim() && (
+                          <p>Chưa có ảnh. Thêm URL ảnh để hiển thị thư viện.</p>
+                        )}
+                    </div>
+                  </div>
+
                   <div className="auth-field admin-form-full">
                     <label className="auth-field__label" htmlFor="adm-p-description">
                       Mô tả sản phẩm
@@ -1538,7 +1698,7 @@ export default function AdminPage() {
             <section className="admin-panel">
               <div className="admin-panel__head">
                 <h2 className="admin-panel__title">
-                  Đơn hàng của tài khoản này ({orders.length})
+                  Quản lý đơn hàng ({orders.length})
                 </h2>
               </div>
 
@@ -1555,21 +1715,43 @@ export default function AdminPage() {
                     <thead>
                       <tr>
                         <th>Mã đơn</th>
+                        <th>Khách hàng</th>
                         <th>Ngày đặt</th>
                         <th>Tổng tiền</th>
                         <th>Trạng thái</th>
                         <th>Chi tiết</th>
+                        <th>Hóa đơn email</th>
                       </tr>
                     </thead>
                     <tbody>
                       {orders.map((order) => (
                         <tr key={order.id}>
                           <td style={{ fontWeight: 900 }}>#{order.id}</td>
+                          <td>
+                            <strong>{order.customerName || 'Khách hàng'}</strong>
+                            <br />
+                            <small>{order.customerEmail || 'Không có email'}</small>
+                          </td>
                           <td>{order.createdAt}</td>
                           <td style={{ fontWeight: 900 }}>{formatVnd(order.total)}</td>
                           <td>{renderOrderStatusBadge(order.status)}</td>
                           <td>
                             <Link to={`/orders/${order.id}`}>Xem đơn hàng</Link>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="admin-mini-btn admin-mini-btn--dark"
+                              disabled={
+                                !order.customerEmail ||
+                                resendingReceiptId === order.id
+                              }
+                              onClick={() => void handleResendReceipt(order)}
+                            >
+                              {resendingReceiptId === order.id
+                                ? 'Đang gửi...'
+                                : 'Gửi hóa đơn'}
+                            </button>
                           </td>
                         </tr>
                       ))}

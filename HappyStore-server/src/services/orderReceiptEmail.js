@@ -1,4 +1,8 @@
 import nodemailer from 'nodemailer';
+import {
+  createSmtpTransportOptions,
+  isSmtpConfigured,
+} from './smtp.js';
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => {
@@ -93,14 +97,7 @@ export function createOrderReceiptEmail({
   env = process.env,
   createTransport = nodemailer.createTransport,
 } = {}) {
-  const isConfigured = () =>
-    Boolean(
-      env.SMTP_HOST &&
-        env.SMTP_PORT &&
-        env.SMTP_USER &&
-        env.SMTP_PASSWORD &&
-        env.SMTP_FROM
-    );
+  const isConfigured = () => isSmtpConfigured(env);
 
   return {
     isConfigured,
@@ -109,15 +106,7 @@ export function createOrderReceiptEmail({
         throw new Error('SMTP is not configured');
       }
 
-      const transporter = createTransport({
-        host: env.SMTP_HOST,
-        port: Number(env.SMTP_PORT),
-        secure: env.SMTP_SECURE === 'true',
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
-        auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
-      });
+      const transporter = createTransport(createSmtpTransportOptions(env));
       const content = createReceiptContent(
         order,
         env.PUBLIC_APP_URL || env.CLIENT_URL
