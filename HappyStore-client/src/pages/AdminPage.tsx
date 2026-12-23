@@ -9,7 +9,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useStore } from '../components/Layout';
 import { AdminBannerManager } from '../components/AdminBannerManager';
-import { ImageUploadControl } from '../components/ImageUploadControl';
+import { ImageLibraryPicker } from '../components/ImageLibraryPicker';
 import { getDiscountPercent, type ProductItem } from '../components/ProductCard';
 import {
   createProduct,
@@ -201,13 +201,7 @@ function formatVnd(amount: number): string {
 }
 
 function isSafeProductImageUrl(value: string): boolean {
-  if (value.startsWith('/images/') && !value.startsWith('//')) return true;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && Boolean(url.hostname);
-  } catch {
-    return false;
-  }
+  return value.startsWith('/images/') && !value.split('/').includes('..');
 }
 
 function toProductInput(product: ProductItem): ProductInput {
@@ -678,7 +672,7 @@ export default function AdminPage() {
   const handleAddAdditionalImage = () => {
     const imageUrl = productForm.additionalImageUrl.trim();
     if (!imageUrl || !isSafeProductImageUrl(imageUrl)) {
-      setProductError('Ảnh phụ cần là đường dẫn /images/ hoặc địa chỉ HTTPS.');
+      setProductError('Hãy chọn ảnh phụ có sẵn trong thư mục images.');
       return;
     }
     if (productForm.images.length >= 20) {
@@ -1285,32 +1279,22 @@ export default function AdminPage() {
                   </div>
 
                   <div className="auth-field">
-                    <label className="auth-field__label" htmlFor="adm-p-img">
-                      Link hình ảnh sản phẩm
-                    </label>
-                    <input
-                      id="adm-p-img"
-                      type="text"
-                      className="auth-field__input"
-                      placeholder="https://..."
+                    <ImageLibraryPicker
+                      label="Ảnh sản phẩm chính"
                       value={productForm.imageUrl}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          imageUrl: e.target.value,
-                        }))
-                      }
-                    />
-                    <ImageUploadControl
-                      onUploaded={(imageUrl) =>
-                        setProductForm((previous) => ({
-                          ...previous,
-                          imageUrl,
-                          images: [
-                            imageUrl,
-                            ...previous.images.filter((image) => image !== imageUrl),
-                          ],
-                        }))
+                      onChange={(imageUrl) =>
+                        imageUrl
+                          ? handleSetPrimaryImage(imageUrl)
+                          : setProductForm((previous) => {
+                              const images = previous.images.filter(
+                                (image) => image !== previous.imageUrl.trim()
+                              );
+                              return {
+                                ...previous,
+                                imageUrl: images[0] ?? '',
+                                images,
+                              };
+                            })
                       }
                     />
                   </div>
@@ -1320,23 +1304,15 @@ export default function AdminPage() {
                       Ảnh hiển thị trong trang chi tiết sản phẩm
                     </label>
                     <div className="admin-product-gallery__add">
-                      <input
-                        type="url"
-                        className="auth-field__input"
-                        placeholder="https://... hoặc /images/..."
+                      <ImageLibraryPicker
+                        label="Chọn ảnh phụ"
                         value={productForm.additionalImageUrl}
-                        onChange={(event) =>
+                        onChange={(imageUrl) =>
                           setProductForm((previous) => ({
                             ...previous,
-                            additionalImageUrl: event.target.value,
+                            additionalImageUrl: imageUrl,
                           }))
                         }
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            handleAddAdditionalImage();
-                          }
-                        }}
                       />
                       <button
                         type="button"
@@ -1346,17 +1322,6 @@ export default function AdminPage() {
                         Thêm ảnh phụ
                       </button>
                     </div>
-                    <ImageUploadControl
-                      onUploaded={(imageUrl) =>
-                        setProductForm((previous) => ({
-                          ...previous,
-                          imageUrl: previous.imageUrl.trim() || imageUrl,
-                          images: previous.images.includes(imageUrl)
-                            ? previous.images
-                            : [...previous.images, imageUrl],
-                        }))
-                      }
-                    />
                     <div className="admin-product-gallery__list">
                       {productForm.images.map((image, index) => (
                         <div
@@ -1842,18 +1807,11 @@ export default function AdminPage() {
                   </div>
 
                   <div className="auth-field">
-                    <label className="auth-field__label" htmlFor="adm-n-cover">
-                      Ảnh bìa
-                    </label>
-                    <input
-                      id="adm-n-cover"
-                      type="text"
-                      className="auth-field__input"
-                      placeholder="https://..."
+                    <ImageLibraryPicker
+                      label="Ảnh bìa tin tức"
                       value={newsCover}
-                      onChange={(e) => setNewsCover(e.target.value)}
+                      onChange={setNewsCover}
                     />
-                    <ImageUploadControl onUploaded={setNewsCover} />
                   </div>
 
                   <div className="auth-field admin-form-full">

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { ProductItem } from './ProductCard';
 import { getErrorMessage } from '../services/api';
 import { resolvePublicAssetUrl } from '../utils/publicAssetUrl';
-import { ImageUploadControl } from './ImageUploadControl';
+import { ImageLibraryPicker } from './ImageLibraryPicker';
 import {
   createBanner,
   deleteBanner,
@@ -46,13 +46,6 @@ const EMPTY_FORM: BannerFormState = {
   sortOrder: '1',
   isActive: true,
 };
-
-const BANNER_IMAGE_SUGGESTIONS = [
-  '/images/banners/hot-wheels-bmw-m4-gt3.png',
-  '/images/banners/play-doh-ice-cream.png',
-  '/images/banners/pokemon-chaos-rising.png',
-  '/images/banners/rastar-ferrari.png',
-];
 
 function toBannerInput(form: BannerFormState): BannerInput {
   return {
@@ -298,34 +291,14 @@ export function AdminBannerManager({ products }: AdminBannerManagerProps) {
         </div>
 
         <div className="auth-field">
-          <label className="auth-field__label" htmlFor="admin-banner-image">
-            Đường dẫn ảnh *
-          </label>
-          <input
-            id="admin-banner-image"
-            className="auth-field__input"
-            list="admin-banner-image-options"
+          <ImageLibraryPicker
+            label="Ảnh banner có sẵn *"
             value={form.imageUrl}
-            onChange={(event) =>
-              setForm((current) => ({
-                ...current,
-                imageUrl: event.target.value,
-              }))
-            }
-            placeholder="/images/banners/ten-anh.png"
-            required
-            maxLength={500}
-          />
-          <datalist id="admin-banner-image-options">
-            {BANNER_IMAGE_SUGGESTIONS.map((imagePath) => (
-              <option key={imagePath} value={imagePath} />
-            ))}
-          </datalist>
-          <ImageUploadControl
-            disabled={saving}
-            onUploaded={(imageUrl) =>
+            onChange={(imageUrl) =>
               setForm((current) => ({ ...current, imageUrl }))
             }
+            required
+            disabled={saving}
           />
         </div>
 

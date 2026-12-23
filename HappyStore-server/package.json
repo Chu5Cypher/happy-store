@@ -16,7 +16,6 @@
     "google-auth-library": "^11.4.1",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "multer": "^2.5.0",
     "mysql2": "^3.27.0",
     "nodemailer": "^11.1.0",
     "zod": "^4.6.7"

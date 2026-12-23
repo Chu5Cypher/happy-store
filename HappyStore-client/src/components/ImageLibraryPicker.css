@@ -1,0 +1,25 @@
+.image-library-picker {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  width: 100%;
+}
+
+.image-library-picker__preview {
+  width: auto;
+  max-width: 100%;
+  max-height: 150px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.image-library-picker__notice,
+.image-library-picker__error {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.image-library-picker__error {
+  color: #b91c1c;
+}

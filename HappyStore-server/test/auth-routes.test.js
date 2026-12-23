@@ -45,7 +45,7 @@ test('protected write and management endpoints require authentication before dat
       body: JSON.stringify({}),
     }),
     fetch(`${baseUrl}/banners/1`, { method: 'DELETE' }),
-    fetch(`${baseUrl}/uploads/images`, { method: 'POST' }),
+    fetch(`${baseUrl}/images`),
   ];
   const responses = await Promise.all(requests);
 
