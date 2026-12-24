@@ -614,8 +614,8 @@ body {
   margin-bottom: 28px;
   border-radius: 16px;
   border: 2px solid #1e293b;
-  background: #e2e8f0;
-  box-shadow: 5px 5px 0px #1e293b;
+  background: #dbeafe;
+  box-shadow: 6px 6px 0 #1e293b;
 }
 
 .hero-banner__stage {
@@ -625,7 +625,7 @@ body {
   align-items: stretch;
   min-height: clamp(360px, 36vw, 520px);
   box-sizing: border-box;
-  background: #0f172a;
+  background: linear-gradient(135deg, #0f172a, #1e3a8a);
 }
 
 .hero-banner__image-link {
@@ -678,12 +678,28 @@ body {
 }
 
 .hero-banner__content {
+  position: relative;
+  isolation: isolate;
   display: flex;
   min-width: 0;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(20px, 3vw, 36px);
-  background: #ffffff;
+  padding: clamp(24px, 3vw, 42px);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(191, 219, 254, 0.9), transparent 46%),
+    linear-gradient(145deg, #ffffff 0%, #f8fafc 58%, #eef2ff 100%);
+}
+
+.hero-banner__content::after {
+  position: absolute;
+  z-index: -1;
+  right: -54px;
+  bottom: -72px;
+  width: 190px;
+  height: 190px;
+  border: 24px solid rgba(79, 70, 229, 0.08);
+  border-radius: 50%;
+  content: '';
 }
 
 .hero-banner__top-bar {
@@ -729,6 +745,48 @@ body {
   font-size: 15px;
   line-height: 1.55;
   color: #334155;
+}
+
+.hero-banner__actions {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.hero-banner__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 2px solid #1e293b;
+  border-radius: 12px;
+  background: #4f46e5;
+  box-shadow: 3px 3px 0 #1e293b;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 850;
+  text-decoration: none;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.hero-banner__cta:hover {
+  transform: translate(-1px, -1px);
+  background: #4338ca;
+}
+
+.hero-banner__cta:focus-visible {
+  outline: 3px solid #facc15;
+  outline-offset: 3px;
+}
+
+.hero-banner__product-hint {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .hero-banner__controls {
@@ -821,7 +879,7 @@ body {
   }
 
   .hero-banner__content {
-    padding: 20px;
+    padding: 22px;
   }
 
   .hero-banner__title {

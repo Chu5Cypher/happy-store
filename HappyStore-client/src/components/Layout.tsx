@@ -268,11 +268,13 @@ export default function Layout() {
 
   const activeNav: NavSection = useMemo(() => {
     const p = location.pathname;
-    if (p.startsWith('/products')) return 'products';
-    if (p.startsWith('/promotions')) return 'promotions';
-    if (p.startsWith('/new')) return 'new';
-    if (p.startsWith('/news')) return 'news';
-    if (p.startsWith('/about')) return 'about';
+    const matchesRoute = (route: string) =>
+      p === route || p.startsWith(`${route}/`);
+    if (matchesRoute('/products')) return 'products';
+    if (matchesRoute('/promotions')) return 'promotions';
+    if (matchesRoute('/news')) return 'news';
+    if (matchesRoute('/new')) return 'new';
+    if (matchesRoute('/about')) return 'about';
     return 'home';
   }, [location.pathname]);
 

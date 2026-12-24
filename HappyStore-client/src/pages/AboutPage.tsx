@@ -1,10 +1,7 @@
 // #region Imports & Types
+import { Link } from 'react-router-dom';
 import './AboutPage.css';
 
-interface AboutPageProps {
-  onGoProducts?: () => void;
-  onGoHome?: () => void;
-}
 // #endregion
 
 // #region Page Data
@@ -53,7 +50,7 @@ const COMMITMENTS = [
 // #endregion
 
 // #region AboutPage Component
-export function AboutPage({ onGoProducts, onGoHome }: AboutPageProps) {
+export function AboutPage() {
   return (
     <div className="about-page">
       {/* Hero Section */}
@@ -70,20 +67,18 @@ export function AboutPage({ onGoProducts, onGoHome }: AboutPageProps) {
           </p>
 
           <div className="about-hero__actions">
-            <button
-              type="button"
-              onClick={onGoProducts}
+            <Link
+              to="/products"
               className="about-btn about-btn--primary"
             >
               Khám phá sản phẩm
-            </button>
-            <button
-              type="button"
-              onClick={onGoHome}
+            </Link>
+            <Link
+              to="/"
               className="about-btn about-btn--secondary"
             >
               Về trang chủ
-            </button>
+            </Link>
           </div>
         </div>
 

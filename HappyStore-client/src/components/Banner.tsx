@@ -94,6 +94,23 @@ export function Banner({ slides }: BannerProps) {
 
           <h1 className="hero-banner__title">{currentSlide.title}</h1>
           <p className="hero-banner__subtitle">{currentSlide.subtitle}</p>
+          <div className="hero-banner__actions">
+            <Link
+              to={
+                currentSlide.targetProductId !== null
+                  ? `/products/${currentSlide.targetProductId}`
+                  : '/products'
+              }
+              className="hero-banner__cta"
+            >
+              Xem sản phẩm <span aria-hidden="true">→</span>
+            </Link>
+            {currentSlide.targetProductName && (
+              <span className="hero-banner__product-hint">
+                Đang nổi bật: {currentSlide.targetProductName}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
