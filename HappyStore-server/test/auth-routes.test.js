@@ -47,12 +47,36 @@ test('protected write and management endpoints require authentication before dat
     fetch(`${baseUrl}/banners/1`, { method: 'DELETE' }),
     fetch(`${baseUrl}/images`),
     fetch(`${baseUrl}/brands/admin`),
+    fetch(`${baseUrl}/news/admin`),
+    fetch(`${baseUrl}/news`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+    fetch(`${baseUrl}/news/1`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+    fetch(`${baseUrl}/news/1`, { method: 'DELETE' }),
+    fetch(`${baseUrl}/reviews/admin`),
+    fetch(`${baseUrl}/reviews/products/1`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+    fetch(`${baseUrl}/reviews/1/approval`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+    fetch(`${baseUrl}/reviews/1`, { method: 'DELETE' }),
   ];
   const responses = await Promise.all(requests);
 
   assert.deepEqual(
     responses.map((response) => response.status),
-    [401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401]
+    Array(20).fill(401)
   );
 });
 

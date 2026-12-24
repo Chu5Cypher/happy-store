@@ -1,10 +1,12 @@
 import type { NavSection } from './Header';
+import type { CategoryOption } from './SearchBar';
 
 interface FooterProps {
   storeName?: string;
   tagline?: string;
   onSelectNav?: (nav: NavSection) => void;
   onSelectCategoryCode?: (code: string) => void;
+  categories?: CategoryOption[];
 }
 
 const QUICK_LINKS: { key: NavSection; label: string }[] = [
@@ -15,18 +17,12 @@ const QUICK_LINKS: { key: NavSection; label: string }[] = [
   { key: 'about', label: 'Giới thiệu' },
 ];
 
-const CATEGORY_LINKS: { code: string; label: string }[] = [
-  { code: 'MH', label: 'Mô hình & Xe (MH)' },
-  { code: 'LG', label: 'Lắp ghép & Xếp hình (LG)' },
-  { code: 'TT', label: 'Đồ chơi trí tuệ (TT)' },
-  { code: 'BB', label: 'Đồ chơi cho bé (BB)' },
-];
-
 export function Footer({
   storeName = 'HappyStore',
   tagline = 'Đồ chơi an toàn, sáng tạo & sưu tầm cho mọi lứa tuổi.',
   onSelectNav,
   onSelectCategoryCode,
+  categories = [],
 }: FooterProps) {
   const handleNavClick = (nav: NavSection) => {
     onSelectNav?.(nav);
@@ -75,14 +71,14 @@ export function Footer({
           <div className="site-footer__col">
             <h3 className="site-footer__heading">Danh mục nổi bật</h3>
             <ul className="site-footer__list">
-              {CATEGORY_LINKS.map((cat) => (
+              {categories.map((cat) => (
                 <li key={cat.code}>
                   <button
                     type="button"
                     onClick={() => handleCategoryClick(cat.code)}
                     className="site-footer__link-btn"
                   >
-                    {cat.label}
+                    {cat.name} ({cat.code})
                   </button>
                 </li>
               ))}

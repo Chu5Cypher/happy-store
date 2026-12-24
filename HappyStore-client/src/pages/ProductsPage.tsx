@@ -30,13 +30,6 @@ interface ProductsPageProps {
   onResetAll?: () => void;
 }
 
-const DEFAULT_CATEGORIES: CategoryOption[] = [
-  { id: 1, code: 'MH', name: 'Mô hình & Xe' },
-  { id: 2, code: 'LG', name: 'Lắp ghép & Xếp hình' },
-  { id: 3, code: 'TT', name: 'Đồ chơi trí tuệ' },
-  { id: 4, code: 'BB', name: 'Đồ chơi cho bé' },
-];
-
 const PRICE_OPTIONS: { key: SidebarPriceKey; label: string }[] = [
   { key: 'all', label: 'Tất cả mức giá' },
   { key: 'under-150k', label: 'Dưới 150.000đ' },
@@ -82,7 +75,7 @@ export function ProductsPage({
   allProducts: propAllProducts,
   filteredProducts: propFilteredProducts,
   filters: propFilters,
-  categories = DEFAULT_CATEGORIES,
+  categories: propCategories,
   wishlistIds: propWishlistIds,
   onChangeCategory: propOnChangeCategory,
   onToggleWishlist: propOnToggleWishlist,
@@ -93,8 +86,15 @@ export function ProductsPage({
   const store = useStore();
 
   const allProducts = propAllProducts ?? store.products;
+  const categories = propCategories ?? store.categories;
   const brands = store.brands;
-  const { isLoading, productError, refreshProducts } = store;
+  const {
+    isLoading,
+    productError,
+    refreshProducts,
+    categoryError,
+    retryCategories,
+  } = store;
   const filters = propFilters ?? store.filters;
   const wishlistIds = propWishlistIds ?? store.wishlistIds;
   const onToggleWishlist = propOnToggleWishlist ?? store.handleToggleWishlist;
@@ -399,6 +399,15 @@ export function ProductsPage({
               Hiển thị {visibleProducts.length} / {allProducts.length} sản phẩm
             </span>
           </div>
+
+          {categoryError && (
+            <div role="alert">
+              <p>Không tải được danh mục: {categoryError}</p>
+              <button type="button" onClick={retryCategories}>
+                Tải lại danh mục
+              </button>
+            </div>
+          )}
 
           {productError ? (
             <div role="alert">

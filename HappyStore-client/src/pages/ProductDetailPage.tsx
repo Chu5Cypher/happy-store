@@ -5,6 +5,10 @@ import { getDiscountPercent, type ProductItem } from '../components/ProductCard'
 import { useStore } from '../components/Layout';
 import { getErrorMessage } from '../services/api';
 import { fetchProductById } from '../services/productApi';
+import {
+  createProductReview,
+  getProductReviews,
+} from '../services/reviewService';
 import { getPublicProductReviews } from '../utils/publicReviews.mjs';
 import './ProductDetailPage.css';
 
@@ -19,8 +23,6 @@ export interface ProductReview {
   approved?: boolean;
 }
 
-const REVIEWS_STORAGE_KEY = 'happystore_reviews_v1';
-
 function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
 }
@@ -30,22 +32,6 @@ function renderStars(rating: number): string {
   return '★'.repeat(rounded) + '☆'.repeat(5 - rounded);
 }
 
-function readAllReviews(): ProductReview[] {
-  try {
-    const raw = localStorage.getItem(REVIEWS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ProductReview[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveAllReviews(list: ProductReview[]) {
-  try {
-    localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
-}
 // #endregion
 
 // #region ProductDetailPage Component
@@ -105,29 +91,44 @@ export function ProductDetailPage() {
   }, [decodedId, productFromStore]);
 
   const [activeImgIdx, setActiveImgIdx] = useState(0);
-  const [allReviews, setAllReviews] = useState<ProductReview[]>(() =>
-    readAllReviews()
-  );
+  const [allReviews, setAllReviews] = useState<ProductReview[]>([]);
+  const [reviewResultProductId, setReviewResultProductId] = useState<string | null>(null);
+  const [reviewsError, setReviewsError] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const reviewProductId = Number(product?.id);
 
   useEffect(() => {
-    const handleReviewStorage = (event: StorageEvent) => {
-      if (event.key === REVIEWS_STORAGE_KEY || event.key === null) {
-        const updatedReviews = readAllReviews();
-        setAllReviews((current) =>
-          JSON.stringify(current) === JSON.stringify(updatedReviews)
-            ? current
-            : updatedReviews
+    if (!Number.isSafeInteger(reviewProductId) || reviewProductId <= 0) return;
+    const controller = new AbortController();
+    getProductReviews(reviewProductId, controller.signal)
+      .then((reviews) => {
+        setAllReviews(
+          reviews.map((review) => ({
+            id: String(review.id),
+            productId: review.productId,
+            author: review.authorName,
+            rating: review.rating,
+            title: review.title,
+            comment: review.comment,
+            createdAt: review.createdAt,
+            approved: review.approved,
+          }))
         );
-      }
-    };
-    window.addEventListener('storage', handleReviewStorage);
-    return () => window.removeEventListener('storage', handleReviewStorage);
-  }, []);
+        setReviewsError('');
+        setReviewResultProductId(String(reviewProductId));
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setReviewsError(getErrorMessage(error));
+          setReviewResultProductId(String(reviewProductId));
+        }
+      });
+    return () => controller.abort();
+  }, [reviewProductId]);
 
   const [starFilter, setStarFilter] = useState<number | 'all'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'highest' | 'lowest'>('newest');
 
-  const [author, setAuthor] = useState(currentUser?.fullName ?? '');
   const [rating, setRating] = useState<number>(5);
   const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
@@ -141,16 +142,6 @@ export function ProductDetailPage() {
     setSuccessMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [id]);
-
-  useEffect(() => {
-    if (currentUser?.fullName && !author.trim()) {
-      setAuthor(currentUser.fullName);
-    }
-  }, [currentUser, author]);
-
-  useEffect(() => {
-    saveAllReviews(allReviews);
-  }, [allReviews]);
 
   if ((isLoading || detailLoading) && !product) {
     return <p style={{ fontWeight: 700 }}>Đang tải chi tiết sản phẩm...</p>;
@@ -198,6 +189,16 @@ export function ProductDetailPage() {
       : undefined;
 
   const productReviews = getPublicProductReviews(allReviews, product.id);
+  const reviewsLoading =
+    Number.isSafeInteger(reviewProductId) &&
+    reviewProductId > 0 &&
+    reviewResultProductId !== String(reviewProductId);
+  const displayedReviewsError =
+    !Number.isSafeInteger(reviewProductId) || reviewProductId <= 0
+      ? 'Không thể tải đánh giá vì mã sản phẩm không hợp lệ.'
+      : reviewResultProductId === String(reviewProductId)
+      ? reviewsError
+      : '';
 
   const avgRating =
     productReviews.length === 0
@@ -214,20 +215,23 @@ export function ProductDetailPage() {
     : productReviews.filter((r) => r.rating === starFilter))].sort((a, b) => {
     if (sortBy === 'highest') return b.rating - a.rating;
     if (sortBy === 'lowest') return a.rating - b.rating;
-    return b.id.localeCompare(a.id);
+    return (
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+      Number(b.id) - Number(a.id)
+    );
   });
 
-  const handleSubmitReview = (e: FormEvent) => {
+  const handleSubmitReview = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
 
-    const cleanAuthor = author.trim();
     const cleanTitle = title.trim();
     const cleanComment = comment.trim();
 
-    if (!cleanAuthor) {
-      setErrorMsg('Vui lòng nhập tên người đánh giá.');
+    if (!currentUser) {
+      setErrorMsg('Vui lòng đăng nhập để gửi đánh giá.');
+      navigate('/auth');
       return;
     }
     if (!cleanComment) {
@@ -235,21 +239,40 @@ export function ProductDetailPage() {
       return;
     }
 
-    const newReview: ProductReview = {
-      id: `rev_${Date.now()}`,
-      productId: product.id,
-      author: cleanAuthor,
-      rating,
-      title: cleanTitle || `Đánh giá ${rating} sao`,
-      comment: cleanComment,
-      createdAt: new Date().toLocaleDateString('vi-VN'),
-    };
-
-    setAllReviews((prev) => [newReview, ...prev]);
-    setTitle('');
-    setComment('');
-    setRating(5);
-    setSuccessMsg('Đã đăng đánh giá của bạn thành công!');
+    setSubmittingReview(true);
+    try {
+      const saved = await createProductReview(product.id, {
+        rating,
+        title: cleanTitle || `Đánh giá ${rating} sao`,
+        comment: cleanComment,
+      });
+      setAllReviews((reviews) => [
+        {
+          id: String(saved.id),
+          productId: saved.productId,
+          author: saved.authorName,
+          rating: saved.rating,
+          title: saved.title,
+          comment: saved.comment,
+          createdAt: saved.createdAt,
+          approved: saved.approved,
+        },
+        ...reviews,
+      ]);
+      setReviewResultProductId(String(reviewProductId));
+      setTitle('');
+      setComment('');
+      setRating(5);
+      setSuccessMsg(
+        saved.approved
+          ? 'Đã gửi đánh giá của bạn.'
+          : 'Đánh giá đã được gửi và đang chờ quản trị viên duyệt.'
+      );
+    } catch (error) {
+      setErrorMsg(getErrorMessage(error));
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   return (
@@ -459,7 +482,11 @@ export function ProductDetailPage() {
             </select>
           </div>
 
-          {displayedReviews.length === 0 ? (
+          {reviewsLoading ? (
+            <p role="status">Đang tải đánh giá...</p>
+          ) : displayedReviewsError ? (
+            <div className="auth-error" role="alert">{displayedReviewsError}</div>
+          ) : displayedReviews.length === 0 ? (
             <div className="wishlist-drawer__empty">
               <p className="wishlist-drawer__empty-title">
                 Chưa có đánh giá nào khớp bộ lọc
@@ -492,6 +519,11 @@ export function ProductDetailPage() {
             Chia sẻ trải nghiệm thực tế của bạn để giúp các phụ huynh khác dễ
             chọn đồ chơi cho bé.
           </p>
+          {!currentUser && (
+            <p className="review-form-card__desc">
+              Bạn cần <Link to="/auth">đăng nhập</Link> để gửi đánh giá.
+            </p>
+          )}
 
           <form onSubmit={handleSubmitReview} className="review-form">
             <div className="auth-field">
@@ -502,9 +534,9 @@ export function ProductDetailPage() {
                 id="review-author"
                 type="text"
                 className="auth-field__input"
-                placeholder="Nhập họ và tên"
-                value={author}
-                onChange={(e) => setAuthor(e.target.value)}
+                value={currentUser?.fullName ?? ''}
+                readOnly
+                disabled={!currentUser}
               />
             </div>
 
@@ -565,8 +597,12 @@ export function ProductDetailPage() {
               </div>
             )}
 
-            <button type="submit" className="auth-submit">
-              Gửi Đánh Giá
+            <button
+              type="submit"
+              className="auth-submit"
+              disabled={submittingReview || !currentUser}
+            >
+              {submittingReview ? 'Đang gửi...' : 'Gửi Đánh Giá'}
             </button>
           </form>
         </div>

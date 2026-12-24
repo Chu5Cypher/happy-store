@@ -17,9 +17,9 @@ import { Footer } from './Footer';
 import { FlyToCartLayer, type FlyBallTask } from './FlyToCartBall';
 import { WishlistDrawer } from './WishlistDrawer';
 import { ContactWidget } from './ContactWidget';
-import { fetchProducts } from '../services/productApi';
+import { fetchCategories, fetchProducts } from '../services/productApi';
 import { getErrorMessage } from '../services/api';
-import type { ProductQuery } from '../types/api';
+import type { Category, ProductQuery } from '../types/api';
 import type { ProductItem } from './ProductCard';
 import type { Brand } from '../services/brandService';
 import { getBrands } from '../services/brandService';
@@ -59,6 +59,9 @@ interface StoreContextValue {
   products: ProductItem[];
   isLoading: boolean;
   productError: string | null;
+  categories: Category[];
+  categoryError: string | null;
+  retryCategories: () => void;
   brands: Brand[];
   brandError: string | null;
   retryBrands: () => void;
@@ -109,6 +112,9 @@ export default function Layout() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [productError, setProductError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [categoryReloadKey, setCategoryReloadKey] = useState(0);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [brandError, setBrandError] = useState<string | null>(null);
   const [brandReloadKey, setBrandReloadKey] = useState(0);
@@ -191,6 +197,21 @@ export default function Layout() {
       });
     return () => controller.abort();
   }, [brandReloadKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchCategories(controller.signal)
+      .then((result) => {
+        setCategories(result);
+        setCategoryError(null);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setCategoryError(getErrorMessage(error));
+        }
+      });
+    return () => controller.abort();
+  }, [categoryReloadKey]);
 
   // #region Scroll Header & SearchBar Behavior
   useEffect(() => {
@@ -414,6 +435,12 @@ export default function Layout() {
     products,
     isLoading,
     productError,
+    categories,
+    categoryError,
+    retryCategories: () => {
+      setCategoryError(null);
+      setCategoryReloadKey((key) => key + 1);
+    },
     brands,
     brandError,
     retryBrands: () => {
@@ -471,6 +498,7 @@ export default function Layout() {
       {!isAdminRoute && (
         <SearchBar
           filters={filters}
+          categories={categories}
           trendingProducts={products}
           onChangeFilters={(next) => {
             setFilters(next);
@@ -489,6 +517,7 @@ export default function Layout() {
       </main>
 
       <Footer
+        categories={categories}
         onSelectNav={handleSelectNav}
         onSelectCategoryCode={handleSelectCategoryFromFooter}
       />

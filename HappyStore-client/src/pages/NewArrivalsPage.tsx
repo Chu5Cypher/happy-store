@@ -20,18 +20,12 @@ interface NewArrivalsPageProps {
   onGoProducts?: () => void;
 }
 
-const DEFAULT_CATEGORIES: CategoryOption[] = [
-  { id: 1, code: 'MH', name: 'Mô hình & Xe' },
-  { id: 2, code: 'LG', name: 'Lắp ghép & Xếp hình' },
-  { id: 3, code: 'TT', name: 'Đồ chơi trí tuệ' },
-  { id: 4, code: 'BB', name: 'Đồ chơi cho bé' },
-];
 // #endregion
 
 // #region NewArrivalsPage Component
 export function NewArrivalsPage({
   products: propProducts,
-  categories = DEFAULT_CATEGORIES,
+  categories: propCategories,
   wishlistIds: propWishlistIds,
   onToggleWishlist: propOnToggleWishlist,
   onAddToCart: propOnAddToCart,
@@ -42,6 +36,7 @@ export function NewArrivalsPage({
   const store = useStore();
 
   const products = propProducts ?? store.products;
+  const categories = propCategories ?? store.categories;
   const wishlistIds = propWishlistIds ?? store.wishlistIds;
   const onToggleWishlist = propOnToggleWishlist ?? store.handleToggleWishlist;
   const onAddToCart = propOnAddToCart ?? store.handleAddToCart;

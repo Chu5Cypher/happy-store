@@ -40,6 +40,14 @@ apply `database/migrations/20261219_use_banner_folder_images.sql`, then apply
 image URLs. The client serves these assets from
 `HappyStore-client/public/images/banners`.
 
+For an existing database, apply
+`database/migrations/20261224_add_news_and_product_reviews.sql` in phpMyAdmin
+after selecting `happystore`. This additive migration creates the news and
+product-review tables and inserts two starter HappyStore articles only when
+they are not already present. Do not run `database/schema.sql` to apply this
+change. News previously stored only in a browser's local storage is not
+automatically imported into MySQL.
+
 ## API and checks
 
 - `GET /api/health`
@@ -132,6 +140,15 @@ customer. Email delivery errors do not discard saved messages.
 - Product reads are public. Product create, update, and delete require an
   authenticated admin.
 - `GET /api/categories`
+- `GET /api/news` returns published articles; admin-only
+  `GET /api/news/admin`, `POST /api/news`, `PUT /api/news/:id`, and
+  `DELETE /api/news/:id` manage articles.
+- `GET /api/reviews/products/:productId` returns approved reviews. Signed-in
+  customers can submit at `POST /api/reviews/products/:productId`; reviews
+  start hidden until an administrator approves them through
+  `GET /api/reviews/admin`, `PATCH /api/reviews/:id/approval`, or
+  `DELETE /api/reviews/:id`. The server binds review authorship to the
+  authenticated account.
 - `GET /api/products` supports filtering, sorting, and pagination.
 - `GET /api/products/:id`, `POST /api/products`, `PUT /api/products/:id`, and
   `DELETE /api/products/:id` provide catalog CRUD.

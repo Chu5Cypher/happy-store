@@ -211,3 +211,16 @@ ON DUPLICATE KEY UPDATE badge = VALUES(badge), title = VALUES(title),
 UPDATE banners
 SET is_active = FALSE
 WHERE slug IN ('creative-building-set', 'smart-play-cube');
+
+-- ========== TIN TỨC CỬA HÀNG ==========
+INSERT INTO news_articles (title, category, summary, content, published) VALUES
+('Bộ sưu tập xe mô hình & lắp ghép mới cập bến tháng này',
+ 'Hàng mới',
+ 'Khám phá các mẫu mô hình và bộ xếp hình mới tại HappyStore.',
+ 'HappyStore vừa cập nhật các mẫu mô hình kim loại và bộ xếp hình sáng tạo. Vui lòng xem danh sách sản phẩm để biết tình trạng hàng và thông tin chi tiết.',
+ TRUE),
+('Cẩm nang chọn đồ chơi phát triển tư duy theo từng độ tuổi',
+ 'Cẩm nang cho bé',
+ 'Một số gợi ý chọn đồ chơi phù hợp theo từng giai đoạn phát triển.',
+ 'Khi chọn đồ chơi, hãy kiểm tra độ tuổi khuyến nghị, vật liệu, kích thước chi tiết và hướng dẫn sử dụng của nhà sản xuất. Chọn sản phẩm phù hợp với khả năng và sự quan tâm của trẻ.',
+ TRUE);

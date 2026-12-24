@@ -82,6 +82,40 @@ CREATE TABLE users (
   created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- ========== TIN TỨC CỬA HÀNG ==========
+CREATE TABLE news_articles (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  title       VARCHAR(255) NOT NULL,
+  category    VARCHAR(100) NOT NULL DEFAULT 'Tin tức cửa hàng',
+  summary     VARCHAR(500) NOT NULL,
+  content     TEXT NOT NULL,
+  cover_image VARCHAR(500) DEFAULT NULL,
+  published   BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_news_published_created (published, created_at)
+);
+
+-- ========== ĐÁNH GIÁ SẢN PHẨM ==========
+CREATE TABLE product_reviews (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  product_id  INT NOT NULL,
+  user_id     INT NOT NULL,
+  author_name VARCHAR(100) NOT NULL,
+  rating      TINYINT UNSIGNED NOT NULL,
+  title       VARCHAR(150) NOT NULL,
+  comment     TEXT NOT NULL,
+  approved    BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_product_review_rating CHECK (rating BETWEEN 1 AND 5),
+  CONSTRAINT fk_product_reviews_product
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  CONSTRAINT fk_product_reviews_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_product_reviews_public (product_id, approved, created_at),
+  INDEX idx_product_reviews_admin (approved, created_at)
+);
+
 -- ========== ĐƠN HÀNG ==========
 CREATE TABLE orders (
   id             INT AUTO_INCREMENT PRIMARY KEY,

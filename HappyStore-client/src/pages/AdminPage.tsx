@@ -21,6 +21,19 @@ import {
 import { getAdminBrands, type Brand } from '../services/brandService';
 import type { Category } from '../types/api';
 import {
+  createNews,
+  deleteNews,
+  getAdminNews,
+  updateNews,
+  type NewsArticle,
+} from '../services/newsService';
+import {
+  deleteReview,
+  getAdminReviews,
+  updateReviewApproval,
+  type ProductReview,
+} from '../services/reviewService';
+import {
   getAdminOrders,
   resendOrderReceipt,
   type OrderSummary,
@@ -77,29 +90,6 @@ interface ProductFormState {
   description: string;
 }
 
-interface NewsArticle {
-  id: string;
-  title: string;
-  category: string;
-  summary: string;
-  content: string;
-  coverImage?: string;
-  published: boolean;
-  createdAt: string;
-}
-
-interface ManagedReview {
-  id: string;
-  storageKey: string;
-  productId: string;
-  productName: string;
-  authorName: string;
-  rating: number;
-  comment: string;
-  createdAt: string;
-  approved: boolean;
-}
-
 const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
   {
     key: 'products',
@@ -151,7 +141,6 @@ const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
   },
 ];
 
-const NEWS_STORAGE_KEY = 'happystore_news_v1';
 const EMPTY_PRODUCT_FORM: ProductFormState = {
   id: null,
   code: '',
@@ -173,31 +162,6 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   additionalImageUrl: '',
   description: '',
 };
-
-const SEED_NEWS: NewsArticle[] = [
-  {
-    id: 'news_01',
-    title: 'Bộ sưu tập xe mô hình & lắp ghép mới cập bến tháng này',
-    category: 'Hàng mới',
-    summary:
-      'Hơn 20 mẫu mô hình tỉ lệ chuẩn và bộ xếp hình sáng tạo đã lên kệ tại HappyStore.',
-    content:
-      'HappyStore vừa nhập về lô đồ chơi mô hình kim loại và xếp hình trí tuệ an toàn cho bé từ 3 đến 12 tuổi, ưu đãi giảm 20% trong tuần đầu ra mắt.',
-    published: true,
-    createdAt: '14/12/2026',
-  },
-  {
-    id: 'news_02',
-    title: 'Cẩm nang chọn đồ chơi phát triển tư duy theo từng độ tuổi',
-    category: 'Cẩm nang cho bé',
-    summary:
-      'Gợi ý chọn đồ chơi phù hợp cho giai đoạn 1-3 tuổi, 3-6 tuổi và 6-12 tuổi.',
-    content:
-      'Lựa chọn đúng độ tuổi giúp bé rèn luyện vận động tinh, khả năng tập trung và tư duy logic mà không gây nhàm chán.',
-    published: true,
-    createdAt: '10/12/2026',
-  },
-];
 
 function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
@@ -226,70 +190,6 @@ function toProductInput(product: ProductItem): ProductInput {
     maxAge: product.maxAge,
     images: product.images ?? [],
   };
-}
-
-function readNews(): NewsArticle[] {
-  try {
-    const raw = localStorage.getItem(NEWS_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(SEED_NEWS));
-      return SEED_NEWS;
-    }
-    const list = JSON.parse(raw) as NewsArticle[];
-    return Array.isArray(list) ? list : SEED_NEWS;
-  } catch {
-    return SEED_NEWS;
-  }
-}
-
-function saveNews(list: NewsArticle[]) {
-  try {
-    localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn storage
-  }
-}
-
-function readAllReviews(products: ProductItem[]): ManagedReview[] {
-  const results: ManagedReview[] = [];
-  const productMap = new Map<string, string>();
-  products.forEach((p) => productMap.set(String(p.id), p.name));
-
-  try {
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const key = localStorage.key(i);
-      if (!key || !key.startsWith('happystore_reviews')) continue;
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
-      if (!Array.isArray(parsed)) continue;
-
-      const keySuffix = key.replace('happystore_reviews_', '');
-      parsed.forEach((r, idx) => {
-        const pid = String(r.productId ?? keySuffix ?? 'unknown');
-        results.push({
-          id: String(r.id ?? `${key}_${idx}`),
-          storageKey: key,
-          productId: pid,
-          productName:
-            String(r.productName ?? '') ||
-            productMap.get(pid) ||
-            `Sản phẩm #${pid}`,
-          authorName: String(
-            r.authorName ?? r.userName ?? r.fullName ?? 'Khách hàng'
-          ),
-          rating: Number(r.rating ?? 5),
-          comment: String(r.comment ?? r.content ?? ''),
-          createdAt: String(r.createdAt ?? 'Gần đây'),
-          approved: r.approved !== false,
-        });
-      });
-    }
-  } catch {
-    // Bỏ qua lỗi đọc storage
-  }
-
-  return results;
 }
 
 function renderOrderStatusBadge(status: OrderStatus) {
@@ -353,7 +253,10 @@ export default function AdminPage() {
   // #endregion
 
   // #region State 5: Tin tức
-  const [newsList, setNewsList] = useState<NewsArticle[]>(readNews);
+  const [newsList, setNewsList] = useState<NewsArticle[]>([]);
+  const [newsLoading, setNewsLoading] = useState(true);
+  const [newsError, setNewsError] = useState('');
+  const [newsSaving, setNewsSaving] = useState(false);
   const [editingNewsId, setEditingNewsId] = useState<string | null>(null);
   const [newsTitle, setNewsTitle] = useState('');
   const [newsCategory, setNewsCategory] = useState('Tin tức cửa hàng');
@@ -364,9 +267,10 @@ export default function AdminPage() {
   // #endregion
 
   // #region State 6: Đánh giá khách hàng
-  const [reviews, setReviews] = useState<ManagedReview[]>(() =>
-    readAllReviews(products)
-  );
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState('');
+  const [savingReviewId, setSavingReviewId] = useState<number | null>(null);
   const [starFilter, setStarFilter] = useState<number>(0);
   // #endregion
 
@@ -424,6 +328,40 @@ export default function AdminPage() {
       })
       .finally(() => {
         if (active) setOrdersLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    Promise.allSettled([
+      getAdminNews(controller.signal),
+      getAdminReviews(controller.signal),
+    ])
+      .then(([newsResult, reviewResult]) => {
+        if (!active) return;
+        if (newsResult.status === 'fulfilled') {
+          setNewsList(newsResult.value);
+          setNewsError('');
+        } else {
+          setNewsError(getErrorMessage(newsResult.reason));
+        }
+        if (reviewResult.status === 'fulfilled') {
+          setReviews(reviewResult.value);
+          setReviewsError('');
+        } else {
+          setReviewsError(getErrorMessage(reviewResult.reason));
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setNewsLoading(false);
+          setReviewsLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -847,58 +785,79 @@ export default function AdminPage() {
   const refreshAdminData = async () => {
     setOrdersLoading(true);
     setOrdersError('');
-    try {
-      setOrders(await getAdminOrders());
+    setNewsLoading(true);
+    setReviewsLoading(true);
+    const [ordersResult, newsResult, reviewsResult] = await Promise.allSettled([
+      getAdminOrders(),
+      getAdminNews(),
+      getAdminReviews(),
+    ]);
+    if (ordersResult.status === 'fulfilled') {
+      setOrders(ordersResult.value);
       handleResetAdminProducts();
-      setReviews(readAllReviews(products));
+    } else {
+      setOrdersError(getErrorMessage(ordersResult.reason));
+    }
+    if (newsResult.status === 'fulfilled') {
+      setNewsList(newsResult.value);
+      setNewsError('');
+    } else {
+      setNewsError(getErrorMessage(newsResult.reason));
+    }
+    if (reviewsResult.status === 'fulfilled') {
+      setReviews(reviewsResult.value);
+      setReviewsError('');
+    } else {
+      setReviewsError(getErrorMessage(reviewsResult.reason));
+    }
+    setOrdersLoading(false);
+    setNewsLoading(false);
+    setReviewsLoading(false);
+    if (
+      ordersResult.status === 'fulfilled' &&
+      newsResult.status === 'fulfilled' &&
+      reviewsResult.status === 'fulfilled'
+    ) {
       setBannerNotice('Đã tải dữ liệu mới nhất từ máy chủ.');
-    } catch (error) {
-      setOrdersError(getErrorMessage(error));
-    } finally {
-      setOrdersLoading(false);
     }
   };
 
-  const handleSaveNews = (e: FormEvent) => {
+  const handleSaveNews = async (e: FormEvent) => {
     e.preventDefault();
     if (!newsTitle.trim() || !newsContent.trim()) return;
 
-    const today = new Date().toLocaleDateString('vi-VN');
-    let next: NewsArticle[];
-
-    if (editingNewsId) {
-      next = newsList.map((n) =>
-        n.id === editingNewsId
-          ? {
-              ...n,
-              title: newsTitle.trim(),
-              category: newsCategory.trim() || 'Tin tức',
-              summary: newsSummary.trim() || newsContent.trim().slice(0, 120),
-              content: newsContent.trim(),
-              coverImage: newsCover.trim() || undefined,
-              published: newsPublished,
-            }
-          : n
+    const input = {
+      title: newsTitle.trim(),
+      category: newsCategory.trim() || 'Tin tức',
+      summary: newsSummary.trim() || newsContent.trim().slice(0, 120),
+      content: newsContent.trim(),
+      coverImage: newsCover.trim() || null,
+      published: newsPublished,
+    };
+    setNewsSaving(true);
+    setNewsError('');
+    try {
+      const saved = editingNewsId
+        ? await updateNews(Number(editingNewsId), input)
+        : await createNews(input);
+      setNewsList((current) =>
+        editingNewsId
+          ? current.map((article) =>
+              article.id === saved.id ? saved : article
+            )
+          : [saved, ...current]
       );
-      setBannerNotice(`Đã cập nhật bài viết "${newsTitle.trim()}".`);
-    } else {
-      const created: NewsArticle = {
-        id: `news_${Date.now()}`,
-        title: newsTitle.trim(),
-        category: newsCategory.trim() || 'Tin tức',
-        summary: newsSummary.trim() || newsContent.trim().slice(0, 120),
-        content: newsContent.trim(),
-        coverImage: newsCover.trim() || undefined,
-        published: newsPublished,
-        createdAt: today,
-      };
-      next = [created, ...newsList];
-      setBannerNotice(`Đã đăng bài tin tức mới "${created.title}".`);
+      setBannerNotice(
+        editingNewsId
+          ? `Đã cập nhật bài viết "${saved.title}".`
+          : `Đã đăng bài tin tức mới "${saved.title}".`
+      );
+      resetNewsForm();
+    } catch (error) {
+      setNewsError(getErrorMessage(error));
+    } finally {
+      setNewsSaving(false);
     }
-
-    setNewsList(next);
-    saveNews(next);
-    resetNewsForm();
   };
 
   const handleEditNews = (article: NewsArticle) => {
@@ -911,12 +870,16 @@ export default function AdminPage() {
     setNewsPublished(article.published);
   };
 
-  const handleDeleteNews = (id: string) => {
-    const next = newsList.filter((n) => n.id !== id);
-    setNewsList(next);
-    saveNews(next);
-    if (editingNewsId === id) resetNewsForm();
-    setBannerNotice('Đã xóa bài tin tức.');
+  const handleDeleteNews = async (id: string) => {
+    setNewsError('');
+    try {
+      await deleteNews(Number(id));
+      setNewsList((current) => current.filter((article) => article.id !== id));
+      if (editingNewsId === id) resetNewsForm();
+      setBannerNotice('Đã xóa bài tin tức.');
+    } catch (error) {
+      setNewsError(getErrorMessage(error));
+    }
   };
   // #endregion
 
@@ -926,42 +889,36 @@ export default function AdminPage() {
     return reviews.filter((r) => Math.round(r.rating) === starFilter);
   }, [reviews, starFilter]);
 
-  const syncReviewStorage = (
-    target: ManagedReview,
+  const syncReview = async (
+    target: ProductReview,
     mode: 'toggle' | 'delete'
   ) => {
+    setSavingReviewId(target.id);
+    setReviewsError('');
     try {
-      const raw = localStorage.getItem(target.storageKey);
-      if (raw) {
-        const list = JSON.parse(raw) as Array<Record<string, unknown>>;
-        if (Array.isArray(list)) {
-          const updated =
-            mode === 'delete'
-              ? list.filter((r) => String(r.id ?? '') !== target.id)
-              : list.map((r) =>
-                  String(r.id ?? '') === target.id
-                    ? { ...r, approved: !target.approved }
-                    : r
-                );
-          localStorage.setItem(target.storageKey, JSON.stringify(updated));
-        }
-      }
-    } catch {
-      // Bỏ qua lỗi storage
-    }
-
-    setReviews((prev) =>
-      mode === 'delete'
-        ? prev.filter((r) => r.id !== target.id)
-        : prev.map((r) =>
-            r.id === target.id ? { ...r, approved: !r.approved } : r
+      if (mode === 'delete') {
+        await deleteReview(target.id);
+        setReviews((current) =>
+          current.filter((review) => review.id !== target.id)
+        );
+        setBannerNotice('Đã xóa đánh giá của khách hàng.');
+      } else {
+        const updated = await updateReviewApproval(
+          target.id,
+          !target.approved
+        );
+        setReviews((current) =>
+          current.map((review) =>
+            review.id === target.id ? updated : review
           )
-    );
-    setBannerNotice(
-      mode === 'delete'
-        ? 'Đã xóa đánh giá của khách hàng.'
-        : 'Đã cập nhật trạng thái hiển thị đánh giá.'
-    );
+        );
+        setBannerNotice('Đã cập nhật trạng thái hiển thị đánh giá.');
+      }
+    } catch (error) {
+      setReviewsError(getErrorMessage(error));
+    } finally {
+      setSavingReviewId(null);
+    }
   };
   // #endregion
 
@@ -1975,8 +1932,13 @@ export default function AdminPage() {
                       type="submit"
                       className="auth-submit"
                       style={{ width: 'auto' }}
+                      disabled={newsSaving}
                     >
-                      {editingNewsId ? 'Lưu Bài Viết' : '+ Đăng Tin Tức'}
+                      {newsSaving
+                        ? 'Đang lưu...'
+                        : editingNewsId
+                        ? 'Lưu Bài Viết'
+                        : '+ Đăng Tin Tức'}
                     </button>
                     {editingNewsId && (
                       <button
@@ -1995,6 +1957,12 @@ export default function AdminPage() {
                 <h2 className="admin-panel__title">
                   Danh Sách Tin Tức ({newsList.length})
                 </h2>
+                {newsError && <p className="auth-error" role="alert">{newsError}</p>}
+                {newsLoading ? (
+                  <p role="status">Đang tải tin tức...</p>
+                ) : newsList.length === 0 ? (
+                  <p>Chưa có bài viết nào trên máy chủ.</p>
+                ) : (
                 <div className="admin-table-wrap">
                   <table className="admin-table">
                     <thead>
@@ -2018,7 +1986,11 @@ export default function AdminPage() {
                             </div>
                           </td>
                           <td>{article.category}</td>
-                          <td>{article.createdAt}</td>
+                          <td>
+                            {Number.isNaN(Date.parse(article.createdAt))
+                              ? article.createdAt
+                              : new Date(article.createdAt).toLocaleDateString('vi-VN')}
+                          </td>
                           <td>
                             <span
                               className={`admin-pill ${
@@ -2053,6 +2025,7 @@ export default function AdminPage() {
                     </tbody>
                   </table>
                 </div>
+                )}
               </section>
             </>
           )}
@@ -2082,7 +2055,10 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {visibleReviews.length === 0 ? (
+              {reviewsError && <p className="auth-error" role="alert">{reviewsError}</p>}
+              {reviewsLoading ? (
+                <p role="status">Đang tải đánh giá...</p>
+              ) : visibleReviews.length === 0 ? (
                 <p style={{ margin: 0, color: '#475569' }}>
                   Chưa có đánh giá nào khớp bộ lọc hiện tại. Khách hàng gửi đánh
                   giá trong trang chi tiết sản phẩm sẽ tự động hiển thị tại đây.
@@ -2132,14 +2108,16 @@ export default function AdminPage() {
                               <button
                                 type="button"
                                 className="admin-mini-btn"
-                                onClick={() => syncReviewStorage(rev, 'toggle')}
+                                onClick={() => void syncReview(rev, 'toggle')}
+                                disabled={savingReviewId === rev.id}
                               >
                                 {rev.approved ? 'Ẩn bớt' : 'Duyệt hiện'}
                               </button>
                               <button
                                 type="button"
                                 className="admin-mini-btn admin-mini-btn--danger"
-                                onClick={() => syncReviewStorage(rev, 'delete')}
+                                onClick={() => void syncReview(rev, 'delete')}
+                                disabled={savingReviewId === rev.id}
                               >
                                 Xóa
                               </button>

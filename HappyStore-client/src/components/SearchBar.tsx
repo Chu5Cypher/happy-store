@@ -25,13 +25,6 @@ interface SearchBarProps {
   onSubmit?: () => void;
 }
 
-const DEFAULT_CATEGORIES: CategoryOption[] = [
-  { id: 1, code: 'MH', name: 'Mô hình & Xe' },
-  { id: 2, code: 'LG', name: 'Lắp ghép & Xếp hình' },
-  { id: 3, code: 'TT', name: 'Đồ chơi trí tuệ' },
-  { id: 4, code: 'BB', name: 'Đồ chơi cho bé' },
-];
-
 const TRENDING_KEYWORDS = [
   'MHSP001',
   'Lắp ghép',
@@ -44,7 +37,7 @@ const TRENDING_KEYWORDS = [
 // #region SearchBar Component
 export function SearchBar({
   filters,
-  categories = DEFAULT_CATEGORIES,
+  categories = [],
   trendingProducts = [],
   onChangeFilters,
   onResetFilters,

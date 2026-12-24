@@ -1,68 +1,18 @@
 // #region Imports & Types
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getErrorMessage } from '../services/api';
+import { getPublishedNews, type NewsArticle } from '../services/newsService';
 import './NewsPage.css';
 
-export interface CustomerNewsItem {
-  id: string;
-  title: string;
-  category: string;
-  summary: string;
-  content: string;
-  coverImage?: string;
-  published: boolean;
-  createdAt: string;
-}
-
-const NEWS_STORAGE_KEY = 'happystore_news_v1';
-
-const DEFAULT_CUSTOMER_NEWS: CustomerNewsItem[] = [
-  {
-    id: 'news_01',
-    title: 'Bộ sưu tập xe mô hình & lắp ghép mới cập bến tháng này',
-    category: 'Hàng mới',
-    summary:
-      'Hơn 20 mẫu mô hình tỉ lệ chuẩn và bộ xếp hình sáng tạo đã lên kệ tại HappyStore.',
-    content:
-      'HappyStore vừa nhập về lô đồ chơi mô hình kim loại và xếp hình trí tuệ an toàn cho bé từ 3 đến 12 tuổi.\n\nCác sản phẩm đều làm từ vật liệu an toàn, góc bo tròn thân thiện với trẻ nhỏ và có sẵn hàng trong kho để giao nhanh.',
-    published: true,
-    createdAt: '14/12/2026',
-  },
-  {
-    id: 'news_02',
-    title: 'Cẩm nang chọn đồ chơi phát triển tư duy theo từng độ tuổi',
-    category: 'Cẩm nang cho bé',
-    summary:
-      'Gợi ý chọn đồ chơi phù hợp cho giai đoạn 1-3 tuổi, 3-6 tuổi và 6-12 tuổi.',
-    content:
-      '• 1 - 3 tuổi: Ưu tiên đồ chơi màu sắc tươi sáng, kích thước lớn, kích thích giác quan và vận động cầm nắm.\n• 3 - 6 tuổi: Chọn bộ xếp hình, mô hình đơn giản giúp bé nhận biết hình khối và kể chuyện sáng tạo.\n• 6 - 12 tuổi: Khám phá bộ lắp ghép chi tiết, trò chơi tư duy chiến thuật và rèn tính kiên nhẫn.',
-    published: true,
-    createdAt: '10/12/2026',
-  },
-];
-
-function readPublishedNews(): CustomerNewsItem[] {
-  try {
-    const raw = localStorage.getItem(NEWS_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(
-        NEWS_STORAGE_KEY,
-        JSON.stringify(DEFAULT_CUSTOMER_NEWS)
-      );
-      return DEFAULT_CUSTOMER_NEWS;
-    }
-    const parsed = JSON.parse(raw) as CustomerNewsItem[];
-    if (!Array.isArray(parsed)) return DEFAULT_CUSTOMER_NEWS;
-    return parsed.filter((item) => item.published !== false);
-  } catch {
-    return DEFAULT_CUSTOMER_NEWS;
-  }
-}
 // #endregion
 
 // #region NewsPage Component
 export function NewsPage() {
-  const [articles, setArticles] = useState<CustomerNewsItem[]>(readPublishedNews);
+  const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [keyword, setKeyword] = useState('');
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(
@@ -70,8 +20,17 @@ export function NewsPage() {
   );
 
   useEffect(() => {
-    setArticles(readPublishedNews());
-  }, []);
+    const controller = new AbortController();
+    getPublishedNews(controller.signal)
+      .then(setArticles)
+      .catch((requestError: unknown) => {
+        if (!controller.signal.aborted) setError(getErrorMessage(requestError));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -117,7 +76,24 @@ export function NewsPage() {
         </Link>
       </section>
 
-      {activeArticle ? (
+        {loading ? (
+          <div className="news-article" role="status">Đang tải tin tức...</div>
+        ) : error ? (
+          <div className="news-article" role="alert">
+            <p>{error}</p>
+            <button
+              type="button"
+              className="cart-back-btn"
+              onClick={() => {
+                setLoading(true);
+                setError('');
+                setReloadKey((key) => key + 1);
+              }}
+            >
+              Thử tải lại
+            </button>
+          </div>
+        ) : activeArticle ? (
         <article className="news-article">
           <div>
             <button
