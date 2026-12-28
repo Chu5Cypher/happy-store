@@ -10,9 +10,9 @@
   display: grid;
   grid-template-columns: 1fr 1.15fr;
   border-radius: 16px;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   background-color: #ffffff;
-  box-shadow: 6px 6px 0px #1e293b;
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
@@ -32,7 +32,7 @@
   align-self: flex-start;
   padding: 5px 12px;
   border-radius: 8px;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   background-color: #fef08a;
   color: #0f172a;
   font-size: 12px;
@@ -113,7 +113,7 @@
 .auth-tab {
   padding: 10px 14px;
   border-radius: 10px;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   background-color: #f8fafc;
   color: #0f172a;
   font-size: 14px;
@@ -123,17 +123,17 @@
 }
 
 .auth-tab:hover {
-  background-color: #eef2ff;
+  background-color: var(--color-primary-soft);
 }
 
 .auth-tab--active {
-  background-color: #4f46e5;
+  background-color: var(--color-primary);
   color: #ffffff;
-  box-shadow: 3px 3px 0px #1e293b;
+  box-shadow: var(--shadow-card);
 }
 
 .auth-tab--active:hover {
-  background-color: #4f46e5;
+  background-color: var(--color-primary);
   color: #ffffff;
 }
 
@@ -159,7 +159,7 @@
   height: 42px;
   padding: 0 13px;
   border-radius: 10px;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   background-color: #ffffff;
   color: #0f172a;
   font-size: 14px;
@@ -169,8 +169,8 @@
 }
 
 .auth-field__input:focus {
-  border-color: #4f46e5;
-  box-shadow: 2px 2px 0px #4f46e5;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .auth-error {
@@ -187,13 +187,13 @@
   margin-top: 4px;
   height: 44px;
   border-radius: 12px;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   background-color: #fef08a;
   color: #0f172a;
   font-size: 15px;
   font-weight: 900;
   cursor: pointer;
-  box-shadow: 3px 3px 0px #1e293b;
+  box-shadow: var(--shadow-card);
   transition: transform 0.12s, background-color 0.14s;
 }
 
@@ -233,7 +233,7 @@
   border: none;
   background: none;
   padding: 0;
-  color: #4f46e5;
+  color: var(--color-primary);
   font-size: 13px;
   font-weight: 900;
   text-decoration: underline;

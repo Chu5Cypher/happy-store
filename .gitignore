@@ -13,3 +13,6 @@ dist-ssr/
 # Rác hệ điều hành & IDE
 .DS_Store
 Thumbs.db
+
+# Rule AI cá nhân
+/AGENTS.md

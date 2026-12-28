@@ -18,9 +18,9 @@
   padding: 12px 16px;
   background: #fef08a;
   color: #1e293b;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 999px;
-  box-shadow: 5px 5px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   font-weight: 800;
   font-size: 14px;
   cursor: pointer;
@@ -29,13 +29,13 @@
 
 .contact-fab:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 7px 7px 0 #1e293b;
+  box-shadow: var(--shadow-card);
 }
 
 .contact-fab:active,
 .contact-fab--active {
   transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   background: #fde047;
 }
 
@@ -48,7 +48,7 @@
   border-radius: 50%;
   background: #ef4444;
   color: #ffffff;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   font-size: 11px;
   font-weight: 900;
   display: flex;
@@ -61,9 +61,9 @@
 .contact-dialog {
   width: min(370px, calc(100vw - 32px));
   background: #ffffff;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 16px;
-  box-shadow: 7px 7px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -113,9 +113,9 @@
 .contact-dialog__close {
   background: #ffffff;
   color: #1e293b;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 8px;
-  box-shadow: 2px 2px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   font-weight: 800;
   font-size: 12px;
   padding: 4px 8px;
@@ -169,9 +169,9 @@
 .contact-msg__bubble {
   margin: 0;
   padding: 8px 11px;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 12px;
-  box-shadow: 3px 3px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   font-size: 13px;
   line-height: 1.45;
   color: #0f172a;
@@ -206,7 +206,7 @@
 .contact-dialog__textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 8px;
   padding: 7px 9px;
   font-size: 13px;
@@ -255,7 +255,7 @@
   padding: 0 16px;
   background: #1e293b;
   color: #fef08a;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 8px;
   font-weight: 800;
   font-size: 13px;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { BannerSlide } from '../services/bannerService';
 import { resolvePublicAssetUrl } from '../utils/publicAssetUrl';
@@ -47,6 +47,16 @@ interface BannerProps {
 
 export function Banner({ slides }: BannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const id = setInterval(() => {
+      setActiveIndex((previous) =>
+        previous === slides.length - 1 ? 0 : previous + 1
+      );
+    }, 5000);
+    return () => clearInterval(id);
+  }, [slides.length]);
 
   if (slides.length === 0) return null;
 

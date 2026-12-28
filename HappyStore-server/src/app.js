@@ -11,6 +11,8 @@ import supportRoutes from './routes/support.routes.js';
 import imageRoutes from './routes/image.routes.js';
 import newsRoutes from './routes/news.routes.js';
 import reviewRoutes from './routes/review.routes.js';
+import discountRoutes from './routes/discount.routes.js';
+import accountRoutes from './routes/account.routes.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
 
 const app = express();
@@ -43,6 +45,8 @@ app.use('/api/support', supportRoutes);
 app.use('/api/images', imageRoutes);
 app.use('/api/news', newsRoutes);
 app.use('/api/reviews', reviewRoutes);
+app.use('/api/discounts', discountRoutes);
+app.use('/api/me', accountRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

@@ -14,23 +14,21 @@ export default function OrderConfirmationPage() {
   const emailStatus = (
     location.state as { emailStatus?: Order['emailStatus'] } | null
   )?.emailStatus;
+  const orderId = Number(id);
+  const isInvalidId = !Number.isSafeInteger(orderId) || orderId < 1;
   const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(!isInvalidId);
+  const [error, setError] = useState(isInvalidId ? 'Mã đơn hàng không hợp lệ.' : '');
 
   useEffect(() => {
-    const orderId = Number(id);
-    if (!Number.isSafeInteger(orderId) || orderId < 1) {
-      setError('Mã đơn hàng không hợp lệ.');
-      setLoading(false);
-      return;
-    }
+    if (isInvalidId) return;
 
     const controller = new AbortController();
-    setLoading(true);
-    setError('');
     fetchOrderById(orderId, controller.signal)
-      .then(setOrder)
+      .then((result) => {
+        setOrder(result);
+        setError('');
+      })
       .catch((requestError: unknown) => {
         if (!controller.signal.aborted) setError(getErrorMessage(requestError));
       })
@@ -38,7 +36,7 @@ export default function OrderConfirmationPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [id]);
+  }, [orderId, isInvalidId]);
 
   if (loading) return <p className="order-page-status">Đang tải thông tin đơn hàng...</p>;
   if (error || !order) {

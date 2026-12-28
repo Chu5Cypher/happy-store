@@ -6,9 +6,9 @@
 
 .admin-banner {
   background: #fef08a;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 16px;
-  box-shadow: 6px 6px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 18px 22px;
   display: flex;
   flex-wrap: wrap;
@@ -55,9 +55,9 @@
 
 .admin-kpi-card {
   background: #ffffff;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 14px;
-  box-shadow: 5px 5px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 13px 15px;
 }
 
@@ -89,9 +89,9 @@
 
 .admin-menu {
   background: #ffffff;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 16px;
-  box-shadow: 6px 6px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -173,7 +173,7 @@
 .admin-menu__badge {
   background: #fef08a;
   color: #1e293b;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 999px;
   padding: 1px 8px;
   font-size: 11px;
@@ -196,9 +196,9 @@
 /* #region Panels, Forms, Tables & Chat */
 .admin-panel {
   background: #ffffff;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 16px;
-  box-shadow: 6px 6px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 20px;
   display: grid;
   gap: 16px;
@@ -232,7 +232,7 @@
 .admin-textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 14px;
@@ -269,7 +269,7 @@
 .admin-pill {
   display: inline-block;
   padding: 3px 9px;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 999px;
   font-size: 11px;
   font-weight: 800;
@@ -305,9 +305,9 @@
 .admin-mini-btn {
   background: #ffffff;
   color: #1e293b;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 8px;
-  box-shadow: 2px 2px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 5px 10px;
   font-size: 12px;
   font-weight: 800;
@@ -334,7 +334,7 @@
 
 .admin-chat-box {
   background: #f8fafc;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 12px;
   padding: 14px;
   max-height: 360px;
@@ -345,9 +345,9 @@
 }
 
 .admin-chat-item {
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 12px;
-  box-shadow: 3px 3px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 10px 12px;
   max-width: 82%;
   background: #ffffff;
@@ -394,7 +394,7 @@
 .admin-chat-conversation--active {
   border-color: #1e293b;
   background: #fef9c3;
-  box-shadow: 2px 2px 0 #1e293b;
+  box-shadow: var(--shadow-card);
 }
 
 .admin-chat-conversation span {
@@ -562,3 +562,89 @@
   }
 }
 /* #endregion */
+
+/* Discount management toolbar */
+.admin-discount-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--color-border-card, #d1e3dc);
+  background: var(--color-surface-muted, #f8fafc);
+}
+
+.admin-discount-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-input {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-card, #d1e3dc);
+  background: #ffffff;
+  color: var(--color-ink, #0f172a);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-input:focus {
+  border-color: var(--color-primary, #047857);
+  outline: none;
+}
+
+.admin-input--narrow {
+  width: 74px;
+}
+
+.admin-discount-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.admin-discount-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.admin-discount-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-ink-secondary, #334155);
+}
+
+.admin-discount-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-discount-preview {
+  font-size: 13px;
+  color: var(--color-primary-ink, #064e3b);
+  background: var(--color-primary-soft, #ecfdf5);
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+
+.admin-discount-note {
+  font-size: 12px;
+  color: var(--color-ink-muted, #475569);
+  margin-top: 2px;
+}

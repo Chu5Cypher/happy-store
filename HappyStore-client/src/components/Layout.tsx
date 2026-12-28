@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type Dispatch,
   type MouseEvent,
   type SetStateAction,
@@ -19,6 +20,12 @@ import { WishlistDrawer } from './WishlistDrawer';
 import { ContactWidget } from './ContactWidget';
 import { fetchCategories, fetchProducts } from '../services/productApi';
 import { getErrorMessage } from '../services/api';
+import {
+  fetchMyCart,
+  fetchMyWishlist,
+  saveMyCart,
+  saveMyWishlist,
+} from '../services/accountService';
 import type { Category, ProductQuery } from '../types/api';
 import type { ProductItem } from './ProductCard';
 import type { Brand } from '../services/brandService';
@@ -37,8 +44,10 @@ const INITIAL_FILTERS: SearchFilterState = {
   onlyInStock: false,
 };
 
-const CART_STORAGE_KEY = 'happystore_cart_v1';
-const WISHLIST_STORAGE_KEY = 'happystore_wishlist_v1';
+const CART_STORAGE_KEY = (userId?: number) =>
+  userId ? `happystore_cart_v1_${userId}` : 'happystore_cart_v1_guest';
+const WISHLIST_STORAGE_KEY = (userId?: number) =>
+  userId ? `happystore_wishlist_v1_${userId}` : 'happystore_wishlist_v1_guest';
 
 function makeProductQuery(filters: SearchFilterState): ProductQuery {
   const query: ProductQuery = {
@@ -121,7 +130,7 @@ export default function Layout() {
 
   const [cartItems, setCartItems] = useState<CartEntry[]>(() => {
     try {
-      const raw = localStorage.getItem(CART_STORAGE_KEY);
+      const raw = localStorage.getItem(CART_STORAGE_KEY());
       return raw ? (JSON.parse(raw) as CartEntry[]) : [];
     } catch {
       return [];
@@ -130,28 +139,97 @@ export default function Layout() {
 
   const [wishlistIds, setWishlistIds] = useState<(number | string)[]>(() => {
     try {
-      const raw = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      const raw = localStorage.getItem(WISHLIST_STORAGE_KEY());
       return raw ? (JSON.parse(raw) as (number | string)[]) : [];
     } catch {
       return [];
     }
   });
+const [accountReady, setAccountReady] = useState(false);
+  const productsRef = useRef<ProductItem[]>(products);
 
   useEffect(() => {
+    productsRef.current = products;
+  }, [products]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const userId = currentUser?.id;
+
+    const load = async () => {
+      if (isLoading) return;
+      try {
+        if (userId) {
+          const [cart, wishlist] = await Promise.all([
+            fetchMyCart(),
+            fetchMyWishlist(),
+          ]);
+          if (cancelled) return;
+          setCartItems(
+            cart
+              .map((entry) => {
+                const product = productsRef.current.find(
+                  (item) => String(item.id) === String(entry.productId)
+                );
+                return product
+                  ? { product, quantity: entry.quantity }
+                  : null;
+              })
+              .filter((entry): entry is CartEntry => entry !== null)
+          );
+          setWishlistIds(wishlist);
+        } else {
+          try {
+            const raw = localStorage.getItem(CART_STORAGE_KEY());
+            setCartItems(raw ? (JSON.parse(raw) as CartEntry[]) : []);
+          } catch {
+            setCartItems([]);
+          }
+          try {
+            const raw = localStorage.getItem(WISHLIST_STORAGE_KEY());
+            setWishlistIds(raw ? (JSON.parse(raw) as (number | string)[]) : []);
+          } catch {
+            setWishlistIds([]);
+          }
+        }
+      } catch {
+        setCartItems([]);
+        setWishlistIds([]);
+      } finally {
+        if (!cancelled) setAccountReady(true);
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, isLoading]);
+
+  useEffect(() => {
+    if (!accountReady) return;
+    const userId = currentUser?.id;
+    if (userId) {
+      saveMyCart(
+        cartItems.map((entry) => ({
+          productId: Number(entry.product.id),
+          quantity: entry.quantity,
+        }))
+      ).catch(() => {
+        // Bỏ qua lỗi đồng bộ, dữ liệu vẫn có trên trình duyệt
+      });
+      saveMyWishlist(wishlistIds.map(Number)).catch(() => {
+        // Bỏ qua lỗi đồng bộ, dữ liệu vẫn có trên trình duyệt
+      });
+      return;
+    }
     try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
+      localStorage.setItem(CART_STORAGE_KEY(), JSON.stringify(cartItems));
+      localStorage.setItem(WISHLIST_STORAGE_KEY(), JSON.stringify(wishlistIds));
     } catch {
       // Bỏ qua nếu trình duyệt chặn storage
     }
-  }, [cartItems]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn storage
-    }
-  }, [wishlistIds]);
+  }, [accountReady, cartItems, wishlistIds, currentUser?.id]);
 
   const loadProducts = useCallback(
     async (query: ProductQuery, signal?: AbortSignal) => {
@@ -415,10 +493,14 @@ export default function Layout() {
 
   const logout = useCallback(() => {
     authLogout();
-    if (location.pathname.startsWith('/admin')) {
-      navigate('/');
-    }
-  }, [authLogout, location.pathname, navigate]);
+    setCartItems([]);
+    setWishlistIds([]);
+    setFilters(INITIAL_FILTERS);
+    setIsWishlistOpen(false);
+    localStorage.removeItem(CART_STORAGE_KEY(currentUser?.id));
+    localStorage.removeItem(WISHLIST_STORAGE_KEY(currentUser?.id));
+    navigate('/');
+  }, [authLogout, currentUser?.id, navigate]);
 
   const resetFilters = useCallback(() => {
     setFilters(INITIAL_FILTERS);
@@ -495,6 +577,7 @@ export default function Layout() {
           navigate('/cart');
         }}
         onOpenAuth={openAuth}
+        onLogout={logout}
       />
 
       {!isAdminRoute && (

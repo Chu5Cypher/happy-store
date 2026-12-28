@@ -9,6 +9,8 @@ interface FooterProps {
   categories?: CategoryOption[];
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 const QUICK_LINKS: { key: NavSection; label: string }[] = [
   { key: 'home', label: 'Trang chủ' },
   { key: 'products', label: 'Sản phẩm' },
@@ -99,7 +101,7 @@ export function Footer({
 
         <div className="site-footer__bottom">
           <span>
-            © {new Date().getFullYear()} {storeName}. All rights reserved.
+            © {CURRENT_YEAR} {storeName}. All rights reserved.
           </span>
           <span className="site-footer__bottom-note">
             Bold Play Edition • Đồ chơi chất lượng cao

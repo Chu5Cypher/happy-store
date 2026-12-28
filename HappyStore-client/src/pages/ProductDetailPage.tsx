@@ -63,31 +63,36 @@ export function ProductDetailPage() {
     id: string;
     product: ProductItem;
   } | null>(null);
-  const [detailLoading, setDetailLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const product =
     productFromStore ??
     (remoteProduct?.id === decodedId ? remoteProduct.product : null);
 
   useEffect(() => {
-    if (!decodedId || productFromStore) {
-      setDetailLoading(false);
-      setDetailError('');
-      return;
-    }
+    if (!decodedId || productFromStore) return;
 
     const controller = new AbortController();
-    setDetailLoading(true);
-    setDetailError('');
+    const timer = window.setTimeout(() => {
+      setDetailLoading(true);
+      setDetailError('');
+    }, 0);
     fetchProductById(decodedId, controller.signal)
-      .then((result) => setRemoteProduct({ id: decodedId, product: result }))
+      .then((result) => {
+        setRemoteProduct({ id: decodedId, product: result });
+        setDetailError('');
+      })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setDetailError(getErrorMessage(error));
       })
       .finally(() => {
+        window.clearTimeout(timer);
         if (!controller.signal.aborted) setDetailLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [decodedId, productFromStore]);
 
   const [activeImgIdx, setActiveImgIdx] = useState(0);
@@ -136,11 +141,14 @@ export function ProductDetailPage() {
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
-    setActiveImgIdx(0);
-    setStarFilter('all');
-    setErrorMsg('');
-    setSuccessMsg('');
+    const timer = window.setTimeout(() => {
+      setActiveImgIdx(0);
+      setStarFilter('all');
+      setErrorMsg('');
+      setSuccessMsg('');
+    }, 0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    return () => window.clearTimeout(timer);
   }, [id]);
 
   if ((isLoading || detailLoading) && !product) {

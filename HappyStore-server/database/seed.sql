@@ -220,7 +220,87 @@ INSERT INTO news_articles (title, category, summary, content, published) VALUES
  'HappyStore vừa cập nhật các mẫu mô hình kim loại và bộ xếp hình sáng tạo. Vui lòng xem danh sách sản phẩm để biết tình trạng hàng và thông tin chi tiết.',
  TRUE),
 ('Cẩm nang chọn đồ chơi phát triển tư duy theo từng độ tuổi',
- 'Cẩm nang cho bé',
- 'Một số gợi ý chọn đồ chơi phù hợp theo từng giai đoạn phát triển.',
- 'Khi chọn đồ chơi, hãy kiểm tra độ tuổi khuyến nghị, vật liệu, kích thước chi tiết và hướng dẫn sử dụng của nhà sản xuất. Chọn sản phẩm phù hợp với khả năng và sự quan tâm của trẻ.',
- TRUE);
+  'Cẩm nang cho bé',
+  'Một số gợi ý chọn đồ chơi phù hợp theo từng giai đoạn phát triển.',
+  'Khi chọn đồ chơi, hãy kiểm tra độ tuổi khuyến nghị, vật liệu, kích thước chi tiết và hướng dẫn sử dụng của nhà sản xuất. Chọn sản phẩm phù hợp với khả năng và sự quan tâm của trẻ.',
+  TRUE);
+
+-- ========== NGƯỜI DÙNG ==========
+INSERT INTO users (id, full_name, email, phone, address, password_hash, role, locked) VALUES
+(1, 'Admin HappyStore', 'admin@happystore.vn', '0900000001', 'Hà Nội',
+  '$2b$10$e0nxcakTc6NcZmbVAAtDNuRSz7Da9UFeYSutxbCljshYyvUhphLse', 'admin', FALSE),
+(2, 'Nguyễn Thị Lan', 'lan@example.com', '0900000002', 'Hồ Chí Minh',
+  '$2b$10$e0nxcakTc6NcZmbVAAtDNuRSz7Da9UFeYSutxbCljshYyvUhphLse', 'customer', FALSE),
+(3, 'Tran Minh', 'minh@example.com', '0900000003', 'Đà Nẵng',
+  '$2b$10$e0nxcakTc6NcZmbVAAtDNuRSz7Da9UFeYSutxbCljshYyvUhphLse', 'customer', FALSE);
+
+-- ========== GIẢM GIÁ ==========
+INSERT INTO discounts
+  (product_id, name, discount_type, discount_value, discount_percent,
+   original_price, sale_price, promo_tag, starts_at, ends_at, is_active,
+   note, created_by)
+SELECT p.id, 'Giảm giá cuối mùa', 'percent', 20, 20, 150000, 120000,
+       'Ưu đãi cố định 20%', '2026-12-01 00:00:00', '2026-12-31 23:59:59',
+       TRUE, 'Duyệt trước khi lên web', 1
+FROM products p WHERE p.code = 'MHSP002';
+
+INSERT INTO discounts
+  (product_id, name, discount_type, discount_value, discount_percent,
+   original_price, sale_price, promo_tag, starts_at, ends_at, is_active,
+   note, created_by)
+SELECT p.id, 'Ưu đãi cho trẻ nhỏ', 'fixed', 20000, 0, 240000, 220000,
+       'Tặng kèm sách mẫu', '2026-12-10 00:00:00', '2027-01-10 23:59:59',
+       TRUE, 'Giảm 20.000đ cho đơn hàng đầu', 1
+FROM products p WHERE p.code = 'TTSP001';
+
+-- ========== ĐƠN HÀNG ==========
+INSERT INTO orders
+  (id, user_id, customer_name, phone, address, total, shipping_fee, status,
+   note, created_at)
+VALUES
+(1, 2, 'Nguyễn Thị Lan', '0900000002', 'Hồ Chí Minh', 917000, 30000, 'confirmed',
+  'Giao giờ hành chính', '2026-12-10 09:15:00'),
+(2, 3, 'Tran Minh', '0900000003', 'Đà Nẵng', 645000, 0, 'pending',
+  NULL, '2026-12-20 14:40:00'),
+(3, 2, 'Nguyễn Thị Lan', '0900000002', 'Hồ Chí Minh', 780000, 30000, 'done',
+  'Đã nhận hàng', '2026-11-20 11:00:00');
+
+INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+VALUES
+(1, (SELECT id FROM products WHERE code = 'MHSP001'), 2, 299000),
+(1, (SELECT id FROM products WHERE code = 'PDSP001'), 1, 289000),
+(2, (SELECT id FROM products WHERE code = 'TTSP003'), 1, 195000),
+(2, (SELECT id FROM products WHERE code = 'NRSP001'), 1, 450000),
+(3, (SELECT id FROM products WHERE code = 'LGSP004'), 1, 780000);
+
+-- ========== ĐÁNH GIÁ ==========
+INSERT INTO product_reviews
+  (product_id, user_id, author_name, rating, title, comment, approved, created_at)
+VALUES
+((SELECT id FROM products WHERE code = 'MHSP001'), 2, 'Nguyễn Thị Lan', 5,
+  'Rất tốt', 'Mô hình đẹp, chi tiết sắc nét, đóng gói cẩn thận.', TRUE, '2026-12-11 08:30:00'),
+((SELECT id FROM products WHERE code = 'PDSP001'), 2, 'Nguyễn Thị Lan', 4,
+  'Hay cho bé', 'Máy làm kem dễ dùng, bé thích lắm.', TRUE, '2026-12-12 19:00:00'),
+((SELECT id FROM products WHERE code = 'TTSP003'), 3, 'Tran Minh', 5,
+  'Xoay mượt', 'SpeedCube nhanh, chống kẹt tốt.', TRUE, '2026-12-21 10:20:00'),
+((SELECT id FROM products WHERE code = 'LGSP004'), 3, 'Tran Minh', 4,
+  'Xây đẹp', 'Mảnh ghép nhiều nhưng hướng dẫn rõ ràng.', FALSE, '2026-12-22 16:45:00');
+
+-- ========== GIỎ HÀNG & YÊU THÍCH ==========
+INSERT INTO cart_items (user_id, product_id, quantity)
+VALUES
+(1, (SELECT id FROM products WHERE code = 'LGSP001'), 1),
+(2, (SELECT id FROM products WHERE code = 'MHSP003'), 2),
+(3, (SELECT id FROM products WHERE code = 'PKSP002'), 3);
+
+INSERT INTO wishlist_items (user_id, product_id)
+VALUES
+(1, (SELECT id FROM products WHERE code = 'TTSP002')),
+(2, (SELECT id FROM products WHERE code = 'NRSP001')),
+(3, (SELECT id FROM products WHERE code = 'PKSP001'));
+
+-- ========== HỘI TỨC HỖ TRỢ ==========
+INSERT INTO support_messages (user_id, sender_role, topic, body) VALUES
+(2, 'customer', 'Đơn hàng #1', 'Khi nào đơn hàng được giao?'),
+(2, 'admin', 'Đơn hàng #1', 'Đơn hàng đang ở trạng thái xác nhận, sắp chuyển giao.'),
+(3, 'customer', 'Hàng về kho', 'Sản phẩm LGSP004 còn hàng không?');

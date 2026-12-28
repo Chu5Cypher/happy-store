@@ -6,9 +6,9 @@
 
 .news-hero {
   background: #fef08a;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 18px;
-  box-shadow: 6px 6px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 22px 24px;
   display: flex;
   flex-wrap: wrap;
@@ -58,9 +58,9 @@
 .news-cat-btn {
   background: #ffffff;
   color: #1e293b;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 999px;
-  box-shadow: 3px 3px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 6px 14px;
   font-size: 13px;
   font-weight: 800;
@@ -82,9 +82,9 @@
 
 .news-card {
   background: #ffffff;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 16px;
-  box-shadow: 6px 6px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -135,7 +135,7 @@
 .news-card__cat {
   background: #fef08a;
   color: #1e293b;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 999px;
   padding: 2px 9px;
   font-size: 11px;
@@ -168,9 +168,9 @@
   gap: 6px;
   background: #1e293b;
   color: #fef08a;
-  border: 2px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 10px;
-  box-shadow: 3px 3px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 8px 14px;
   font-size: 13px;
   font-weight: 800;
@@ -185,9 +185,9 @@
 /* #region Article Detail View */
 .news-article {
   background: #ffffff;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 18px;
-  box-shadow: 6px 6px 0 #1e293b;
+  box-shadow: var(--shadow-card);
   padding: 24px;
   display: grid;
   gap: 16px;
@@ -205,7 +205,7 @@
   width: 100%;
   max-height: 360px;
   object-fit: cover;
-  border: 3px solid #1e293b;
+  border: 1px solid var(--color-border-card);
   border-radius: 14px;
 }
 

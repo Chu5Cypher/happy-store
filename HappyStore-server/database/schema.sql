@@ -48,6 +48,46 @@ CREATE TABLE products (
   FOREIGN KEY (category_id) REFERENCES categories(id)
 );
 
+-- ========== NGƯỜI DÙNG ==========
+CREATE TABLE users (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  full_name     VARCHAR(100) NOT NULL,
+  email         VARCHAR(150) NOT NULL UNIQUE,
+  phone         VARCHAR(20)  DEFAULT NULL,
+  address       VARCHAR(255) DEFAULT NULL,
+  password_hash VARCHAR(255) DEFAULT NULL,
+  google_subject VARCHAR(255) DEFAULT NULL UNIQUE,
+  role          ENUM('customer','admin') NOT NULL DEFAULT 'customer',
+  locked        BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ========== GIẢM GIÁ SẢN PHẨM ==========
+CREATE TABLE discounts (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  product_id       INT NOT NULL,
+  name             VARCHAR(150) DEFAULT NULL,
+  discount_type    ENUM('percent','fixed') NOT NULL DEFAULT 'percent',
+  discount_value   INT UNSIGNED NOT NULL,
+  discount_percent TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  original_price   INT UNSIGNED NOT NULL,
+  sale_price       INT UNSIGNED NOT NULL,
+  promo_tag        VARCHAR(150) DEFAULT NULL,
+  starts_at        DATETIME DEFAULT NULL,
+  ends_at          DATETIME DEFAULT NULL,
+  is_active        BOOLEAN NOT NULL DEFAULT TRUE,
+  note             VARCHAR(255) DEFAULT NULL,
+  created_by       INT DEFAULT NULL,
+  created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_discounts_product
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  CONSTRAINT fk_discounts_created_by
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_discounts_product_active (product_id, is_active),
+  INDEX idx_discounts_schedule (is_active, starts_at, ends_at)
+);
+
 -- ========== BANNER TRANG CHỦ ==========
 CREATE TABLE banners (
   id                    INT AUTO_INCREMENT PRIMARY KEY,
@@ -66,20 +106,6 @@ CREATE TABLE banners (
   updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
   INDEX idx_banners_active_order (is_active, sort_order)
-);
-
--- ========== NGƯỜI DÙNG ==========
-CREATE TABLE users (
-  id            INT AUTO_INCREMENT PRIMARY KEY,
-  full_name     VARCHAR(100) NOT NULL,
-  email         VARCHAR(150) NOT NULL UNIQUE,
-  phone         VARCHAR(20)  DEFAULT NULL,
-  address       VARCHAR(255) DEFAULT NULL,
-  password_hash VARCHAR(255) DEFAULT NULL,
-  google_subject VARCHAR(255) DEFAULT NULL UNIQUE,
-  role          ENUM('customer','admin') NOT NULL DEFAULT 'customer',
-  locked        BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 -- ========== TIN TỨC CỬA HÀNG ==========
@@ -155,6 +181,43 @@ CREATE TABLE order_email_deliveries (
   created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+
+-- ========== GIỎ HÀNG THEO TÀI KHOẢN ==========
+CREATE TABLE cart_items (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  product_id  INT NOT NULL,
+  quantity    INT UNSIGNED NOT NULL DEFAULT 1,
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_cart_user_product (user_id, product_id),
+  FOREIGN KEY (user_id)    REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+-- ========== SẢN PHẨM YÊU THÍCH THEO TÀI KHOẢN ==========
+CREATE TABLE wishlist_items (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  product_id  INT NOT NULL,
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_wishlist_user_product (user_id, product_id),
+  FOREIGN KEY (user_id)    REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+-- ========== HỘI TỨC HỖ TRỢ ==========
+CREATE TABLE support_messages (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  sender_role ENUM('customer', 'admin') NOT NULL,
+  topic       VARCHAR(100) DEFAULT NULL,
+  body        TEXT NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_support_messages_user_id_id (user_id, id),
+  CONSTRAINT fk_support_messages_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 -- Index hỗ trợ tìm kiếm

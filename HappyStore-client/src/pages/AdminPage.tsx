@@ -9,6 +9,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useStore } from '../components/Layout';
 import { AdminBannerManager } from '../components/AdminBannerManager';
+import { AdminDiscountManager } from '../components/AdminDiscountManager';
 import { ImageLibraryPicker } from '../components/ImageLibraryPicker';
 import { getDiscountPercent, type ProductItem } from '../components/ProductCard';
 import {
@@ -51,6 +52,7 @@ import './AdminPage.css';
 
 type AdminSectionKey =
   | 'products'
+  | 'discounts'
   | 'banners'
   | 'inventory'
   | 'orders'
@@ -96,6 +98,12 @@ const ADMIN_MENU_ITEMS: AdminMenuEntry[] = [
     icon: '🧸',
     label: 'Sản phẩm đăng bán',
     description: 'Thêm, sửa, xóa và gắn nhãn sản phẩm',
+  },
+  {
+    key: 'discounts',
+    icon: '🏷️',
+    label: 'Quản lý giảm giá',
+    description: 'Thiết lập %, giá gốc, tag ưu đãi và áp dụng hàng loạt',
   },
   {
     key: 'banners',
@@ -213,6 +221,7 @@ export default function AdminPage() {
   const {
     products,
     currentUser,
+    refreshProducts,
     handleAddProductItem,
     handleUpdateProductItem,
     handleDeleteProductItem,
@@ -492,8 +501,16 @@ export default function AdminPage() {
       .filter((order) => order.status !== 'cancelled')
       .reduce((sum, order) => sum + order.total, 0);
 
+    const discounted = products.filter(
+      (p) =>
+        getDiscountPercent(p) > 0 ||
+        (typeof p.originalPrice === 'number' && p.originalPrice > p.price) ||
+        Boolean(p.promoTag)
+    ).length;
+
     return {
       products: products.length,
+      discounts: discounted,
       inventory: totalStock,
       orders: orders.length,
       customers: '—',
@@ -613,6 +630,21 @@ export default function AdminPage() {
     const discountPercent = productForm.discountPercent
       ? Number(productForm.discountPercent)
       : undefined;
+
+    if (
+      discountPercent !== undefined &&
+      (Number.isNaN(discountPercent) || discountPercent < 0 || discountPercent > 99)
+    ) {
+      setProductError('Phần trăm giảm giá phải từ 0% đến 99%.');
+      return;
+    }
+    if (
+      originalPrice !== undefined &&
+      (Number.isNaN(originalPrice) || originalPrice < price)
+    ) {
+      setProductError('Giá gốc phải lớn hơn hoặc bằng giá bán hiện tại.');
+      return;
+    }
 
     const payload: ProductInput = {
       code,
@@ -1745,6 +1777,15 @@ export default function AdminPage() {
             </section>
           )}
 
+          {/* =============================================================== */}
+          {/* 1b. QUẢN LÝ GIẢM GIÁ */}
+          {activeMenu === 'discounts' && (
+            <AdminDiscountManager
+              products={products}
+              onChanged={refreshProducts}
+              onNotice={setBannerNotice}
+            />
+          )}
           {/* =============================================================== */}
           {/* 3. QUẢN LÝ ĐƠN HÀNG                                             */}
           {/* =============================================================== */}

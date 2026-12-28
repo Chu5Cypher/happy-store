@@ -21,6 +21,7 @@ interface HeaderProps {
   onOpenCart: () => void;
   cartIconSrc?: string;
   onOpenAuth: (mode: AuthMode) => void;
+  onLogout?: () => void;
 }
 
 const NAV_ITEMS: { key: NavSection; label: string }[] = [
@@ -43,6 +44,7 @@ export function Header({
   onOpenCart,
   cartIconSrc = '/images/icons/shopping-store.png',
   onOpenAuth,
+  onLogout,
 }: HeaderProps) {
   const [iconError, setIconError] = useState(false);
   const location = useLocation();
@@ -99,46 +101,26 @@ export function Header({
               {isAdmin && (
                 <Link
                   to="/admin"
-                  className="site-header__auth-btn site-header__admin-btn"
+                  className={`site-header__auth-btn site-header__admin-btn${
+                    isAdminRoute ? ' site-header__admin-btn--active' : ''
+                  }`}
                   aria-current={isAdminRoute ? 'page' : undefined}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    minHeight: 36,
-                    padding: '0 14px',
-                    background: isAdminRoute ? '#1e293b' : '#fef08a',
-                    color: isAdminRoute ? '#fef08a' : '#1e293b',
-                    border: '2px solid #1e293b',
-                    boxShadow: '2px 2px 0 #1e293b',
-                    borderRadius: 10,
-                    fontWeight: 800,
-                    fontSize: 13,
-                    lineHeight: 1,
-                    textDecoration: 'none',
-                    whiteSpace: 'nowrap',
-                    alignSelf: 'center',
-                  }}
                 >
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      lineHeight: 1,
-                    }}
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
                   >
-                    ⚙️
-                  </span>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      lineHeight: 1,
-                    }}
-                  >
-                    Trang Admin
-                  </span>
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                  <span>Trang Admin</span>
                 </Link>
               )}
 
@@ -160,7 +142,7 @@ export function Header({
               </Link>
               <button
                 type="button"
-                onClick={logout}
+                onClick={onLogout ?? logout}
                 className="site-header__auth-btn site-header__auth-btn--logout"
               >
                 Đăng xuất

@@ -14,8 +14,8 @@ export type ProductInput = {
   price: number;
   stock: number;
   brand?: string;
-  originalPrice?: number;
-  discountPercent?: number;
+  originalPrice?: number | null;
+  discountPercent?: number | null;
   promoTag?: string;
   description?: string;
   isNew?: boolean;
